@@ -285,8 +285,15 @@ class CitationVerificationService
      */
     private function fetchCitationContent(string $url): ?string
     {
+        // SSRF 防护：校验 URL 安全性
+        if (!$this->isUrlSafe($url)) {
+            Log::warning('Blocked unsafe URL (SSRF protection)', ['url' => $url]);
+            return null;
+        }
+
         try {
             $response = Http::timeout(10)
+                ->maxRedirects(0) // 禁止跟随重定向，防止重定向到内网地址
                 ->withHeaders([
                     'User-Agent' => 'GEOFlow Citation Verifier/1.0',
                 ])
@@ -313,6 +320,162 @@ class CitationVerificationService
 
             return null;
         }
+    }
+
+    /**
+     * 校验 URL 是否安全（防止 SSRF 攻击）
+     *
+     * 检查项：
+     * 1. 仅允许 http/https 协议
+     * 2. 禁止解析到内网/回环/链路本地 IP 地址
+     * 3. 禁止使用非标准端口（仅允许 80/443）
+     */
+    private function isUrlSafe(string $url): bool
+    {
+        // 1. 解析 URL 结构
+        $parsed = parse_url($url);
+        if (!$parsed || !isset($parsed['host'])) {
+            return false;
+        }
+
+        // 2. 仅允许 http/https
+        $scheme = strtolower($parsed['scheme'] ?? '');
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return false;
+        }
+
+        // 3. 检查端口（如果指定了非标准端口则拒绝）
+        if (isset($parsed['port'])) {
+            if (!in_array($parsed['port'], [80, 443], true)) {
+                return false;
+            }
+        }
+
+        // 4. DNS 解析并检查 IP 地址
+        $host = $parsed['host'];
+        $ipAddresses = $this->resolveHostToIps($host);
+
+        if (empty($ipAddresses)) {
+            // 无法解析域名，允许通过（后续 HTTP 请求会失败）
+            return true;
+        }
+
+        foreach ($ipAddresses as $ip) {
+            if ($this->isBlockedIp($ip)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * 将域名解析为 IP 地址列表
+     *
+     * @return string[]
+     */
+    private function resolveHostToIps(string $host): array
+    {
+        // 如果已经是 IP 地址
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return [$host];
+        }
+
+        // DNS 解析
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+        if (!$records) {
+            return [];
+        }
+
+        $ips = [];
+        foreach ($records as $record) {
+            if (isset($record['ip'])) {
+                $ips[] = $record['ip'];
+            }
+            if (isset($record['ipv6'])) {
+                $ips[] = $record['ipv6'];
+            }
+        }
+
+        return array_unique($ips);
+    }
+
+    /**
+     * 检查 IP 地址是否在黑名单中
+     *
+     * 黑名单包括：
+     * - 127.0.0.0/8 (回环地址)
+     * - 10.0.0.0/8 (A 类私有)
+     * - 172.16.0.0/12 (B 类私有)
+     * - 192.168.0.0/16 (C 类私有)
+     * - 169.254.0.0/16 (链路本地)
+     * - ::1 (IPv6 回环)
+     * - fc00::/7 (IPv6 唯一本地)
+     * - fe80::/10 (IPv6 链路本地)
+     * - 0.0.0.0 (未指定地址)
+     */
+    private function isBlockedIp(string $ip): bool
+    {
+        // IPv4 检查
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            // 0.0.0.0
+            if ($ip === '0.0.0.0') {
+                return true;
+            }
+
+            // 127.0.0.0/8
+            if (str_starts_with($ip, '127.')) {
+                return true;
+            }
+
+            // 10.0.0.0/8
+            if (str_starts_with($ip, '10.')) {
+                return true;
+            }
+
+            // 172.16.0.0/12
+            if (preg_match('/^172\.(1[6-9]|2[0-9]|3[0-1])\./', $ip)) {
+                return true;
+            }
+
+            // 192.168.0.0/16
+            if (str_starts_with($ip, '192.168.')) {
+                return true;
+            }
+
+            // 169.254.0.0/16 (链路本地)
+            if (str_starts_with($ip, '169.254.')) {
+                return true;
+            }
+
+            return false;
+        }
+
+        // IPv6 检查
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $ipLower = strtolower($ip);
+
+            // ::1 (回环)
+            if ($ipLower === '::1') {
+                return true;
+            }
+
+            // fc00::/7 (唯一本地地址)
+            if (str_starts_with($ipLower, 'fc') || str_starts_with($ipLower, 'fd')) {
+                return true;
+            }
+
+            // fe80::/10 (链路本地)
+            if (str_starts_with($ipLower, 'fe8') || str_starts_with($ipLower, 'fe9')
+                || str_starts_with($ipLower, 'fea') || str_starts_with($ipLower, 'feb')) {
+                return true;
+            }
+
+            return false;
+        }
+
+        // 无法识别的 IP 格式，拒绝
+        return true;
     }
 
     /**

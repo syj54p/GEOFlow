@@ -445,11 +445,16 @@ class GeoVerificationReportService
             default => '需改进',
         };
 
+        // XSS 防护：转义所有用户可控数据
+        $safeTitle = e($article->title);
+        $safeGeneratedAt = e(now()->format('Y-m-d H:i:s'));
+        $safeSummary = e($this->generateSummary($citationStats, $qualityAnalysis, $overallScore));
+
         $html = <<<HTML
 <div class="geo-verification-report">
     <header class="report-header">
         <h1>GEO 验证报告</h1>
-        <p class="report-meta">文章：{$article->title} | 生成时间：" . now()->format('Y-m-d H:i:s') . "</p>
+        <p class="report-meta">文章：{$safeTitle} | 生成时间：{$safeGeneratedAt}</p>
     </header>
 
     <section class="report-summary">
@@ -458,7 +463,7 @@ class GeoVerificationReportService
             <span class="score-value text-{$scoreColor}-600">{$overallScore}</span>
             <span class="score-grade">{$scoreGrade}</span>
         </div>
-        <p class="summary-text">{$this->generateSummary($citationStats, $qualityAnalysis, $overallScore)}</p>
+        <p class="summary-text">{$safeSummary}</p>
     </section>
 
     <section class="citation-analysis">
@@ -517,11 +522,16 @@ HTML;
                 default => 'blue',
             };
 
+            // XSS 防护：转义建议标题和描述
+            $safeRecTitle = e($rec['title']);
+            $safeRecDesc = e($rec['description']);
+            $safePriority = e($rec['priority']);
+
             $html .= <<<HTML
             <li class="recommendation-item priority-{$rec['priority']}">
-                <span class="priority-badge bg-{$priorityColor}-100 text-{$priorityColor}-800">{$rec['priority']}</span>
-                <strong>{$rec['title']}</strong>
-                <p>{$rec['description']}</p>
+                <span class="priority-badge bg-{$priorityColor}-100 text-{$priorityColor}-800">{$safePriority}</span>
+                <strong>{$safeRecTitle}</strong>
+                <p>{$safeRecDesc}</p>
             </li>
 HTML;
         }
