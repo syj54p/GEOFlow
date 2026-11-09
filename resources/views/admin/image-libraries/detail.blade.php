@@ -240,7 +240,7 @@
     </div>
 
     <div class="gf-modal-backdrop" data-gf-modal="image-preview" hidden>
-        <section id="image-modal" class="gf-modal gf-modal--community max-h-[calc(100vh-2rem)] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="image-title">
+        <section id="image-modal" class="gf-modal max-h-[calc(100vh-2rem)] overflow-y-auto" style="max-width: 700px;" role="dialog" aria-modal="true" aria-labelledby="image-title">
             <header class="gf-modal__header">
                 <h2 id="image-title" data-image-preview-title></h2>
                 <button type="button" data-dialog-close aria-label="{{ __('admin.common.close') }}" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-400 transition-[background-color,color,transform] duration-150 [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:hover:text-gray-700 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">

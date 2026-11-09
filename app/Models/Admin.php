@@ -45,15 +45,12 @@ class Admin extends Authenticatable
         'created_by',
         'last_login',
         'auth_version',
-        'welcome_seen_version',
-        'welcome_dismissed_at',
     ];
 
     protected function casts(): array
     {
         return [
             'last_login' => 'datetime',
-            'welcome_dismissed_at' => 'datetime',
             'created_by' => 'integer',
             'auth_version' => 'integer',
             'shared_ai_config_owner_id' => 'integer',

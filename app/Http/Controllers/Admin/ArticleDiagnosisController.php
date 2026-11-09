@@ -60,6 +60,13 @@ class ArticleDiagnosisController extends Controller
                 'knowledge_alignment_score' => $run->knowledge_alignment_score,
                 'technical_geo_score' => $run->technical_geo_score,
                 'ai_visibility_score' => $run->ai_visibility_score,
+                'authority_score' => $run->authority_score,
+                'authority_level' => $run->authority_level,
+                'authority_level_label' => $run->authority_level_label,
+                'domain_authority_score' => $run->domain_authority_score,
+                'content_structure_quality_score' => $run->content_structure_quality_score,
+                'citation_credibility_score' => $run->citation_credibility_score,
+                'citation_potential' => $run->citation_potential,
                 'grade' => $run->grade,
                 'grade_label' => $run->grade_label,
                 'findings' => $run->findings,
@@ -94,6 +101,13 @@ class ArticleDiagnosisController extends Controller
                 'knowledge_alignment_score' => $run->knowledge_alignment_score,
                 'technical_geo_score' => $run->technical_geo_score,
                 'ai_visibility_score' => $run->ai_visibility_score,
+                'authority_score' => $run->authority_score,
+                'authority_level' => $run->authority_level,
+                'authority_level_label' => $run->authority_level_label,
+                'domain_authority_score' => $run->domain_authority_score,
+                'content_structure_quality_score' => $run->content_structure_quality_score,
+                'citation_credibility_score' => $run->citation_credibility_score,
+                'citation_potential' => $run->citation_potential,
                 'grade' => $run->grade,
                 'grade_label' => $run->grade_label,
                 'findings' => $run->findings,
@@ -132,6 +146,13 @@ class ArticleDiagnosisController extends Controller
                     'knowledge_alignment_score' => $run->knowledge_alignment_score,
                     'technical_geo_score' => $run->technical_geo_score,
                     'ai_visibility_score' => $run->ai_visibility_score,
+                    'authority_score' => $run->authority_score,
+                    'authority_level' => $run->authority_level,
+                    'authority_level_label' => $run->authority_level_label,
+                    'domain_authority_score' => $run->domain_authority_score,
+                    'content_structure_quality_score' => $run->content_structure_quality_score,
+                    'citation_credibility_score' => $run->citation_credibility_score,
+                    'citation_potential' => $run->citation_potential,
                     'grade' => $run->grade,
                     'grade_label' => $run->grade_label,
                     'completed_at' => $run->completed_at?->toIso8601String(),
@@ -143,5 +164,109 @@ class ArticleDiagnosisController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * 批量快速评估（仅权威性三维评分，不跑全量诊断）
+     *
+     * POST /articles/geo-diagnosis/batch-quick-assess
+     */
+    public function batchQuickAssess(Request $request): JsonResponse
+    {
+        $request->validate([
+            'article_ids' => 'required|array|min:1|max:50',
+            'article_ids.*' => 'integer|exists:articles,id',
+        ]);
+
+        $articleIds = $request->input('article_ids');
+        $siteId = $request->input('site_id');
+
+        $articles = Article::query()
+            ->whereIn('id', $articleIds)
+            ->with('latestGeoDiagnosisRun')
+            ->get();
+
+        $results = $articles->map(function (Article $article) use ($siteId) {
+            $run = $article->latestGeoDiagnosisRun;
+
+            if ($run === null || $run->status !== 'completed') {
+                return [
+                    'article_id' => $article->id,
+                    'title' => $article->title,
+                    'status' => 'no_diagnosis',
+                    'authority_score' => null,
+                    'authority_level' => null,
+                    'authority_level_label' => null,
+                    'domain_authority_score' => null,
+                    'content_structure_quality_score' => null,
+                    'citation_credibility_score' => null,
+                    'citation_potential' => null,
+                    'grade' => null,
+                    'grade_label' => null,
+                    'message' => '该文章尚未运行过诊断，请先运行完整诊断',
+                ];
+            }
+
+            return [
+                'article_id' => $article->id,
+                'title' => $article->title,
+                'status' => 'assessed',
+                'authority_score' => $run->authority_score,
+                'authority_level' => $run->authority_level,
+                'authority_level_label' => $run->authority_level_label,
+                'domain_authority_score' => $run->domain_authority_score,
+                'content_structure_quality_score' => $run->content_structure_quality_score,
+                'citation_credibility_score' => $run->citation_credibility_score,
+                'citation_potential' => $run->citation_potential,
+                'grade' => $run->grade,
+                'grade_label' => $run->grade_label,
+                'total_score' => $run->total_score,
+                'recommendations_count' => is_array($run->recommendations) ? count($run->recommendations) : 0,
+                'priority_tiers' => $this->extractPriorityTiers($run->recommendations),
+                'completed_at' => $run->completed_at?->toIso8601String(),
+            ];
+        });
+
+        // 汇总统计
+        $assessed = $results->filter(fn ($r) => $r['status'] === 'assessed');
+        $summary = [
+            'total' => $articles->count(),
+            'assessed' => $assessed->count(),
+            'no_diagnosis' => $results->count() - $assessed->count(),
+            'avg_authority_score' => $assessed->avg('authority_score') !== null
+                ? round($assessed->avg('authority_score'), 1) : null,
+            'authority_distribution' => [
+                'high' => $assessed->where('authority_level', 'high')->count(),
+                'medium' => $assessed->where('authority_level', 'medium')->count(),
+                'low' => $assessed->where('authority_level', 'low')->count(),
+            ],
+        ];
+
+        return response()->json([
+            'data' => [
+                'items' => $results->values(),
+                'summary' => $summary,
+            ],
+        ]);
+    }
+
+    /**
+     * 从建议列表中提取优先级分层统计。
+     */
+    private function extractPriorityTiers(?array $recommendations): array
+    {
+        if (!is_array($recommendations)) {
+            return ['p0' => 0, 'p1' => 0, 'p2' => 0];
+        }
+
+        $tiers = ['p0' => 0, 'p1' => 0, 'p2' => 0];
+        foreach ($recommendations as $rec) {
+            $tier = $rec['priority_tier'] ?? 'p2';
+            if (isset($tiers[$tier])) {
+                $tiers[$tier]++;
+            }
+        }
+
+        return $tiers;
     }
 }

@@ -37,6 +37,10 @@ use App\Http\Controllers\Admin\BrowserClientController;
 use App\Http\Controllers\Admin\BrowserConnectionApprovalController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ContentAnalyticsController;
+use App\Http\Controllers\Admin\ContentTemplateController;
+use App\Http\Controllers\Admin\CitationVerificationController;
+use App\Http\Controllers\Admin\GeoKnowledgeController;
+use App\Http\Controllers\Admin\GeoVerificationReportController;
 use App\Http\Controllers\Admin\CoordinatedUpdaterController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DistributionAnalyticsController;
@@ -567,6 +571,11 @@ Route::prefix($adminPrefix)->name('admin.')->middleware(['admin.locale'])->group
                 ->whereNumber('articleId');
         });
 
+        // ── 批量快速评估 ──
+        Route::post('articles/geo-diagnosis/batch-quick-assess', [ArticleDiagnosisController::class, 'batchQuickAssess'])
+            ->middleware('throttle:admin-sensitive')
+            ->name('article-diagnosis.batch-quick-assess');
+
         Route::prefix('manual-publications')->name('manual-publications.')->group(function () {
             Route::get('browser-connect', [BrowserConnectionApprovalController::class, 'show'])->name('browser-connect.show');
             Route::post('browser-connect/decision', [BrowserConnectionApprovalController::class, 'decision'])
@@ -629,8 +638,74 @@ Route::prefix($adminPrefix)->name('admin.')->middleware(['admin.locale'])->group
                 Route::get('{libraryId}/import', [KeywordLibraryController::class, 'createImport'])->name('import.create');
                 Route::post('{libraryId}/import', [KeywordLibraryController::class, 'importKeywords'])->name('import');
                 Route::put('{libraryId}/detail', [KeywordLibraryController::class, 'updateFromDetail'])->name('detail.update');
+                Route::get('{libraryId}/expand', [KeywordLibraryController::class, 'expandPreview'])->name('expand.preview');
+                Route::post('{libraryId}/expand', [KeywordLibraryController::class, 'expandStore'])->name('expand.store');
                 Route::put('{libraryId}', [KeywordLibraryController::class, 'update'])->name('update');
                 Route::post('{libraryId}/delete', [KeywordLibraryController::class, 'destroy'])->name('delete');
+            });
+
+        // 素材管理：内容模板管理
+        Route::prefix('content-templates')
+            ->name('content-templates.')
+            ->where(['templateId' => '[1-9][0-9]{0,17}'])
+            ->group(function () {
+                Route::get('/', [ContentTemplateController::class, 'index'])->name('index');
+                Route::get('create', [ContentTemplateController::class, 'create'])->name('create');
+                Route::post('create', [ContentTemplateController::class, 'store'])->name('store');
+                Route::get('{templateId}/edit', [ContentTemplateController::class, 'edit'])->name('edit');
+                Route::put('{templateId}', [ContentTemplateController::class, 'update'])->name('update');
+                Route::post('{templateId}/delete', [ContentTemplateController::class, 'destroy'])->name('delete');
+                Route::get('{templateId}', [ContentTemplateController::class, 'show'])->name('show');
+                Route::get('{templateId}/apply', [ContentTemplateController::class, 'applyToArticle'])->name('apply');
+                Route::post('{templateId}/validate-quality', [ContentTemplateController::class, 'validateQuality'])->name('validate-quality');
+                Route::post('{templateId}/render-prompt', [ContentTemplateController::class, 'renderPrompt'])->name('render-prompt');
+                Route::post('batch/toggle', [ContentTemplateController::class, 'batchToggle'])->name('batch.toggle');
+                Route::post('reorder', [ContentTemplateController::class, 'reorder'])->name('reorder');
+                Route::get('api/recommend', [ContentTemplateController::class, 'recommend'])->name('recommend');
+            });
+
+        // 引用验证管理
+        Route::prefix('citation-verifications')
+            ->name('citation-verifications.')
+            ->where(['verificationId' => '[1-9][0-9]{0,17}'])
+            ->group(function () {
+                Route::get('article/{articleId}', [CitationVerificationController::class, 'index'])->name('index');
+                Route::post('article/{articleId}/create-tasks', [CitationVerificationController::class, 'createTasks'])->name('create-tasks');
+                Route::post('article/{articleId}/verify-all', [CitationVerificationController::class, 'verifyAll'])->name('verify-all');
+                Route::get('article/{articleId}/stats', [CitationVerificationController::class, 'stats'])->name('stats');
+                Route::get('{verificationId}', [CitationVerificationController::class, 'show'])->name('show');
+                Route::post('{verificationId}/verify', [CitationVerificationController::class, 'verify'])->name('verify');
+                Route::post('{verificationId}/retry', [CitationVerificationController::class, 'retry'])->name('retry');
+                Route::post('{verificationId}/delete', [CitationVerificationController::class, 'destroy'])->name('delete');
+            });
+
+        // GEO 验证报告管理
+        Route::prefix('geo-verification-reports')
+            ->name('geo-verification-reports.')
+            ->where(['reportId' => '[1-9][0-9]{0,17}'])
+            ->group(function () {
+                Route::get('/', [GeoVerificationReportController::class, 'index'])->name('index');
+                Route::post('article/{articleId}/generate', [GeoVerificationReportController::class, 'generate'])->name('generate');
+                Route::get('{reportId}', [GeoVerificationReportController::class, 'show'])->name('show');
+                Route::get('{reportId}/export', [GeoVerificationReportController::class, 'exportHtml'])->name('export');
+                Route::post('{reportId}/delete', [GeoVerificationReportController::class, 'destroy'])->name('delete');
+                Route::post('batch/generate', [GeoVerificationReportController::class, 'batchGenerate'])->name('batch.generate');
+            });
+
+        // GEO 知识库管理
+        Route::prefix('geo-knowledge')
+            ->name('geo-knowledge.')
+            ->where(['knowledgeId' => '[1-9][0-9]{0,17}'])
+            ->group(function () {
+                Route::get('/', [GeoKnowledgeController::class, 'index'])->name('index');
+                Route::get('create', [GeoKnowledgeController::class, 'create'])->name('create');
+                Route::post('create', [GeoKnowledgeController::class, 'store'])->name('store');
+                Route::get('{knowledgeId}/edit', [GeoKnowledgeController::class, 'edit'])->name('edit');
+                Route::put('{knowledgeId}', [GeoKnowledgeController::class, 'update'])->name('update');
+                Route::get('{knowledgeId}', [GeoKnowledgeController::class, 'show'])->name('show');
+                Route::post('{knowledgeId}/delete', [GeoKnowledgeController::class, 'destroy'])->name('delete');
+                Route::post('suggestions', [GeoKnowledgeController::class, 'suggestions'])->name('suggestions');
+                Route::post('apply-suggestion', [GeoKnowledgeController::class, 'applySuggestion'])->name('apply-suggestion');
             });
 
         // 素材管理：标题库管理

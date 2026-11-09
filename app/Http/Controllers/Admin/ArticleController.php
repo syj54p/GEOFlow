@@ -1073,6 +1073,7 @@ class ArticleController extends Controller
             'author:id,name',
             'category:id,name,slug',
             'latestAiQualityCheck', 'latestRiskScan', 'latestPublicationHandoff', 'latestAiOptimizationRun',
+            'latestGeoDiagnosisRun',
             'distributions.channel:id,name,domain',
             'syncedRemoteDistributions.channel:id,name,domain',
         ])->withCount([
@@ -1741,6 +1742,7 @@ class ArticleController extends Controller
         return [
             'batch_update_status' => AdminWeb::routePath('admin.articles.batch.update-status'),
             'batch_update_review' => AdminWeb::routePath('admin.articles.batch.update-review'),
+            'batch_quick_assess' => AdminWeb::routePath('admin.article-diagnosis.batch-quick-assess'),
             'delete_articles' => AdminWeb::routePath('admin.articles.batch.delete'),
         ];
     }

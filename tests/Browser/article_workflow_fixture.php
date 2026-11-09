@@ -11,7 +11,6 @@ use App\Models\Prompt;
 use App\Models\Task;
 use App\Models\Title;
 use App\Models\TitleLibrary;
-use App\Services\Admin\AdminWelcomeModalService;
 use App\Services\GeoFlow\ArticleAiQualityInspectionService;
 use App\Support\GeoFlow\ApiKeyCrypto;
 use Illuminate\Contracts\Console\Kernel;
@@ -43,7 +42,6 @@ $admin = Admin::query()->create([
     'username' => 'browser_workflow', 'password' => 'browser-workflow-test-only',
     'email' => 'browser-workflow@example.test', 'display_name' => 'Browser workflow fixture',
     'role' => 'super_admin', 'status' => 'active',
-    'welcome_seen_version' => app(AdminWelcomeModalService::class)->currentWelcomeVersionKey(),
 ]);
 $model = new AiModel([
     'name' => 'Browser deterministic model (never called)', 'api_key' => app(ApiKeyCrypto::class)->encrypt('test-key'),

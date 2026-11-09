@@ -13,6 +13,7 @@ class GeoDiagnosisSetting extends Model
     protected $fillable = [
         'site_id',
         'dimension_weights',
+        'authority_weights',
         'enabled_checks',
     ];
 
@@ -21,6 +22,7 @@ class GeoDiagnosisSetting extends Model
         return [
             'site_id' => 'integer',
             'dimension_weights' => 'array',
+            'authority_weights' => 'array',
             'enabled_checks' => 'array',
         ];
     }
@@ -33,12 +35,21 @@ class GeoDiagnosisSetting extends Model
         'ai_visibility' => 0.25,
     ];
 
-    // 全部检查项
+    // 默认权威性维度权重（基于 Skill 三维框架）
+    public const DEFAULT_AUTHORITY_WEIGHTS = [
+        'domain_authority' => 0.35,
+        'content_structure_quality' => 0.35,
+        'citation_credibility' => 0.30,
+    ];
+
+    // 全部检查项（包含权威性检查）
     public const ALL_CHECKS = [
         'CS-01', 'CS-02', 'CS-03', 'CS-04',
         'KA-01', 'KA-02', 'KA-03',
         'TG-01', 'TG-02', 'TG-03',
         'AV-01', 'AV-02',
+        // 权威性检查
+        'DA-01', 'CSQ-01', 'CC-01',
     ];
 
     /**
@@ -48,6 +59,15 @@ class GeoDiagnosisSetting extends Model
     {
         $weights = $this->dimension_weights ?? self::DEFAULT_WEIGHTS;
         return (float) ($weights[$dimension] ?? 0.25);
+    }
+
+    /**
+     * 获取权威性维度权重
+     */
+    public function getAuthorityWeight(string $dimension): float
+    {
+        $weights = $this->authority_weights ?? self::DEFAULT_AUTHORITY_WEIGHTS;
+        return (float) ($weights[$dimension] ?? 0.33);
     }
 
     /**
@@ -68,6 +88,7 @@ class GeoDiagnosisSetting extends Model
             ['site_id' => $siteId],
             [
                 'dimension_weights' => self::DEFAULT_WEIGHTS,
+                'authority_weights' => self::DEFAULT_AUTHORITY_WEIGHTS,
                 'enabled_checks' => self::ALL_CHECKS,
             ]
         );

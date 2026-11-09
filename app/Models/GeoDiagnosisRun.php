@@ -20,6 +20,11 @@ class GeoDiagnosisRun extends Model
         'knowledge_alignment_score',
         'technical_geo_score',
         'ai_visibility_score',
+        'authority_score',
+        'authority_level',
+        'domain_authority_score',
+        'content_structure_quality_score',
+        'citation_credibility_score',
         'status',
         'started_at',
         'completed_at',
@@ -39,6 +44,10 @@ class GeoDiagnosisRun extends Model
             'knowledge_alignment_score' => 'integer',
             'technical_geo_score' => 'integer',
             'ai_visibility_score' => 'integer',
+            'authority_score' => 'integer',
+            'domain_authority_score' => 'integer',
+            'content_structure_quality_score' => 'integer',
+            'citation_credibility_score' => 'integer',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
             'findings' => 'array',
@@ -57,6 +66,11 @@ class GeoDiagnosisRun extends Model
     public const GRADE_GOOD = 'good';              // 60-79
     public const GRADE_FAIR = 'fair';              // 40-59
     public const GRADE_POOR = 'poor';              // 0-39
+
+    // 权威性等级
+    public const AUTHORITY_HIGH = 'high';
+    public const AUTHORITY_MEDIUM = 'medium';
+    public const AUTHORITY_LOW = 'low';
 
     public function article(): BelongsTo
     {
@@ -104,6 +118,45 @@ class GeoDiagnosisRun extends Model
             self::GRADE_GOOD => 'blue',
             self::GRADE_FAIR => 'amber',
             self::GRADE_POOR => 'red',
+        };
+    }
+
+    /**
+     * 获取权威性等级标签（中文）
+     */
+    public function getAuthorityLevelLabelAttribute(): string
+    {
+        return match ($this->authority_level) {
+            self::AUTHORITY_HIGH => '高权威性',
+            self::AUTHORITY_MEDIUM => '中等权威性',
+            self::AUTHORITY_LOW => '低权威性',
+            default => '未评估',
+        };
+    }
+
+    /**
+     * 获取权威性等级颜色
+     */
+    public function getAuthorityLevelColorAttribute(): string
+    {
+        return match ($this->authority_level) {
+            self::AUTHORITY_HIGH => 'emerald',
+            self::AUTHORITY_MEDIUM => 'blue',
+            self::AUTHORITY_LOW => 'amber',
+            default => 'gray',
+        };
+    }
+
+    /**
+     * 获取引用潜力描述
+     */
+    public function getCitationPotentialAttribute(): string
+    {
+        return match ($this->authority_level) {
+            self::AUTHORITY_HIGH => '极高',
+            self::AUTHORITY_MEDIUM => '中等',
+            self::AUTHORITY_LOW => '低',
+            default => '未知',
         };
     }
 

@@ -9,7 +9,6 @@ use App\Models\HostedSiteProfile;
 use App\Models\SiteSetting;
 use App\Models\SiteThemeBinding;
 use App\Models\Task;
-use App\Services\Admin\AdminWelcomeModalService;
 use App\Services\Api\ThemeRevisionStorage;
 use App\Services\Api\ThemeWorkspaceService;
 use Illuminate\Contracts\Console\Kernel;
@@ -42,7 +41,6 @@ Admin::query()->create([
     'username' => 'browser_link_pool', 'password' => 'browser-link-pool-test-only',
     'email' => 'browser-link-pool@example.test', 'display_name' => 'Link pool browser fixture',
     'role' => 'super_admin', 'status' => 'active',
-    'welcome_seen_version' => app(AdminWelcomeModalService::class)->currentWelcomeVersionKey(),
 ]);
 SiteSetting::query()->updateOrCreate(['setting_key' => 'article_recommendations'], [
     'setting_value' => json_encode(['enabled' => false, 'revision' => 0, 'heading' => '推荐内容', 'default_limit' => 4, 'rotation_hours' => 24]),

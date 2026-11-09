@@ -19,7 +19,6 @@ use App\Models\KnowledgeFactGenerationRun;
 use App\Models\Topic;
 use App\Models\TopicSourceInvalidation;
 use App\Services\Admin\AdminUpdateMetadataService;
-use App\Services\Admin\AdminWelcomeModalService;
 use App\Services\Admin\DatabaseAiModelWriteLock;
 use App\Services\AiWorkspace\AiWorkspaceModelRuntime;
 use App\Services\AiWorkspace\TaskCreationFlow;
@@ -315,10 +314,6 @@ class AppServiceProvider extends ServiceProvider
 
         View::composer('admin.layouts.app', function ($view): void {
             $admin = auth('admin')->user();
-            $view->with(
-                'adminWelcomeModalPayload',
-                $admin instanceof Admin ? app(AdminWelcomeModalService::class)->buildModalPayload($admin) : null
-            );
             $view->with(
                 'adminUpdateNotificationPayload',
                 $admin instanceof Admin ? app(AdminUpdateMetadataService::class)->buildNotificationPayload() : null

@@ -1939,6 +1939,7 @@ return [
             'task_author' => 'Task / Author / Site',
             'workflow' => 'Workflow',
             'ai_quality' => 'AI Quality',
+            'score' => 'Score',
             'created_at' => 'Created At',
             'actions' => 'Actions',
             'category' => 'Category',
@@ -1990,6 +1991,9 @@ return [
             'delete' => 'Delete Articles',
             'status_to' => 'Change Publish Status',
             'review_to' => 'Change Review Result',
+            'quick_assess' => 'GEO Quick Assess',
+            'quick_assess_result' => 'Quick Assess Result',
+            'assessing' => 'Assessing, please wait...',
         ],
         'export' => [
             'action' => 'Export Markdown',

@@ -362,6 +362,7 @@
                                 @else
                                     <option value="batch_update_status">{{ __('admin.articles.bulk.status_to') }}</option>
                                     <option value="batch_update_review">{{ __('admin.articles.bulk.review_to') }}</option>
+                                    <option value="batch_quick_assess">{{ __('admin.articles.bulk.quick_assess') }}</option>
                                     <option value="export_markdown" data-article-batch-export-option disabled>{{ __('admin.articles.export.action') }}</option>
                                     <option value="delete_articles">{{ __('admin.articles.bulk.delete') }}</option>
                                 @endif
@@ -418,6 +419,7 @@
                             @if(!$isTrashView)
                             <th class="w-36 px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ __('admin.articles.column.workflow') }}</th>
                             <th class="w-36 px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ __('admin.articles.column.ai_quality') }}</th>
+                            <th class="w-32 px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">GEO {{ __('admin.articles.column.score') }}</th>
                             @endif
                             <th class="w-40 px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ $isTrashView ? __('admin.articles.trash.column.deleted_at') : __('admin.articles.column.created_at') }}</th>
                             <th class="w-36 py-3 pl-3 pr-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{{ __('admin.articles.column.actions') }}</th>
@@ -663,6 +665,47 @@
                                         <div class="mt-1 text-xs text-slate-500">{{ __('admin.articles.ai_quality.pass_score', ['score' => (int) $aiQualityCheck->pass_score]) }}</div>
                                     @endif
                                 </td>
+                                @php
+                                    $geoDiagnosis = $article->latestGeoDiagnosisRun;
+                                    $geoScorePresentation = [
+                                        'label' => '—',
+                                        'class' => 'bg-gray-100 text-gray-500 ring-gray-200',
+                                        'icon' => 'activity',
+                                        'score' => null,
+                                        'authorityLevel' => null,
+                                    ];
+                                    if ($geoDiagnosis !== null && $geoDiagnosis->status === 'completed') {
+                                        $authorityColor = match($geoDiagnosis->authority_level) {
+                                            'high' => 'bg-emerald-50 text-emerald-700 ring-emerald-100',
+                                            'medium' => 'bg-amber-50 text-amber-700 ring-amber-100',
+                                            default => 'bg-red-50 text-red-700 ring-red-100',
+                                        };
+                                        $geoScorePresentation = [
+                                            'label' => $geoDiagnosis->authority_level_label ?? $geoDiagnosis->grade_label,
+                                            'class' => $authorityColor,
+                                            'icon' => $geoDiagnosis->authority_level === 'high' ? 'shield-check' : ($geoDiagnosis->authority_level === 'medium' ? 'shield-half' : 'shield-off'),
+                                            'score' => (int) $geoDiagnosis->authority_score,
+                                            'authorityLevel' => $geoDiagnosis->authority_level,
+                                        ];
+                                    }
+                                @endphp
+                                <td class="px-3 py-4 whitespace-nowrap">
+                                    <a
+                                        href="{{ route('admin.articles.edit', ['articleId' => (int) $article->id]).'#geo-diagnosis' }}"
+                                        title="GEO {{ __('admin.articles.column.score') }}: {{ $geoScorePresentation['score'] ?? '—' }}"
+                                        @if($geoScorePresentation['score'] !== null) data-geo-score-badge="{{ $geoScorePresentation['score'] }}" @endif
+                                        class="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $geoScorePresentation['class'] }}"
+                                    >
+                                        <i data-lucide="{{ $geoScorePresentation['icon'] }}" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"></i>
+                                        @if($geoScorePresentation['score'] !== null)
+                                            <span class="shrink-0 font-mono">{{ $geoScorePresentation['score'] }}</span>
+                                        @endif
+                                        <span>{{ $geoScorePresentation['label'] }}</span>
+                                    </a>
+                                    @if($geoDiagnosis !== null && $geoDiagnosis->citation_potential !== null)
+                                        <div class="mt-1 text-xs text-slate-500">{{ $geoDiagnosis->citation_potential }}</div>
+                                    @endif
+                                </td>
                                 @endif
                                 <td class="px-3 py-4 whitespace-nowrap text-sm leading-5 text-gray-500">
                                     @if($isTrashView)
@@ -763,6 +806,51 @@
             @endif
         </div>
     </div>
+    @if(!$isTrashView)
+        {{-- GEO 快速评估弹窗 --}}
+        <dialog
+            data-geo-quick-assess
+            data-assess-url="{{ route('admin.article-diagnosis.batch-quick-assess') }}"
+            aria-modal="true"
+            aria-labelledby="geo-assess-dialog-label"
+            class="m-auto max-h-[calc(100dvh-2rem)] w-[min(42rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-0 text-left shadow-[0_24px_72px_rgba(15,23,42,0.28)] backdrop:bg-[rgba(15,23,42,0.48)]"
+        >
+            <h2 id="geo-assess-dialog-label" class="sr-only">GEO {{ __('admin.articles.bulk.quick_assess') }}</h2>
+            {{-- Loading --}}
+            <div data-assess-state="loading" hidden class="px-6 py-7 sm:px-8 sm:py-8">
+                <div class="flex items-center gap-3">
+                    <i data-lucide="loader-circle" class="h-5 w-5 animate-spin text-blue-600"></i>
+                    <span class="text-sm text-slate-600">{{ __('admin.articles.bulk.assessing') }}</span>
+                </div>
+            </div>
+            {{-- Results --}}
+            <div data-assess-state="results" hidden class="px-6 py-5 sm:px-8 sm:py-6">
+                <div class="mb-4 flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-slate-900">GEO {{ __('admin.articles.bulk.quick_assess_result') }}</h3>
+                    <button type="button" data-assess-close class="text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x" class="h-5 w-5"></i>
+                    </button>
+                </div>
+                {{-- Summary cards --}}
+                <div data-assess-summary class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4"></div>
+                {{-- Article list --}}
+                <div data-assess-list class="space-y-3"></div>
+                <div class="mt-5 flex justify-end">
+                    <button type="button" data-assess-close class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">{{ __('admin.button.close') }}</button>
+                </div>
+            </div>
+            {{-- Error --}}
+            <div data-assess-state="error" hidden class="px-6 py-7 sm:px-8 sm:py-8">
+                <div class="flex items-start gap-3">
+                    <i data-lucide="circle-alert" class="h-5 w-5 text-red-600 shrink-0 mt-0.5"></i>
+                    <p data-assess-error-message class="text-sm text-red-700"></p>
+                </div>
+                <div class="mt-4 flex justify-end">
+                    <button type="button" data-assess-close class="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">{{ __('admin.button.close') }}</button>
+                </div>
+            </div>
+        </dialog>
+    @endif
     @if(!$isTrashView)
         <dialog
             data-article-batch-export
@@ -1072,6 +1160,132 @@
             }
 
             @include('admin.articles._batch-submit')
+
+            // ── GEO 快速评估弹窗 ──
+            const assessDialog = document.querySelector('[data-geo-quick-assess]');
+            const assessUrl = assessDialog?.dataset.assessUrl ?? '';
+            const batchFormEl = document.getElementById('batch-form');
+
+            // 拦截 batch_quick_assess 的表单提交
+            if (batchFormEl && assessDialog) {
+                batchFormEl.addEventListener('submit', function handleAssess(event) {
+                    const action = document.getElementById('batch-action')?.value;
+                    if (action !== 'batch_quick_assess') return;
+                    event.preventDefault();
+
+                    const selectedIds = Array.from(document.querySelectorAll('.article-checkbox:checked'))
+                        .map(cb => cb.value);
+                    if (selectedIds.length === 0) {
+                        showArticleNotice(ARTICLES_I18N.selectArticles, document.getElementById('batch-action'));
+                        return;
+                    }
+                    runQuickAssess(selectedIds);
+                }, { capture: true });
+            }
+
+            async function runQuickAssess(articleIds) {
+                if (!assessDialog) return;
+                const loadingEl = assessDialog.querySelector('[data-assess-state="loading"]');
+                const resultsEl = assessDialog.querySelector('[data-assess-state="results"]');
+                const errorEl = assessDialog.querySelector('[data-assess-state="error"]');
+
+                loadingEl.hidden = false;
+                resultsEl.hidden = true;
+                errorEl.hidden = true;
+                assessDialog.showModal();
+
+                try {
+                    const resp = await fetch(assessUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                        },
+                        body: JSON.stringify({ article_ids: articleIds.map(Number) }),
+                    });
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const json = await resp.json();
+                    renderAssessResults(json.data);
+                    loadingEl.hidden = true;
+                    resultsEl.hidden = false;
+                } catch (err) {
+                    loadingEl.hidden = true;
+                    errorEl.hidden = false;
+                    const msgEl = errorEl.querySelector('[data-assess-error-message]');
+                    if (msgEl) msgEl.textContent = err.message || '请求失败';
+                }
+            }
+
+            function renderAssessResults(data) {
+                if (!assessDialog) return;
+                const summary = data.summary ?? {};
+                const items = data.items ?? [];
+
+                // 渲染汇总卡片
+                const summaryEl = assessDialog.querySelector('[data-assess-summary]');
+                if (summaryEl) {
+                    summaryEl.innerHTML = `
+                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-center">
+                            <div class="text-xs text-slate-500">评估文章</div>
+                            <div class="text-xl font-bold text-slate-900">${summary.total ?? 0}</div>
+                        </div>
+                        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-center">
+                            <div class="text-xs text-emerald-600">已评估</div>
+                            <div class="text-xl font-bold text-emerald-700">${summary.assessed ?? 0}</div>
+                        </div>
+                        <div class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-center">
+                            <div class="text-xs text-blue-600">平均权威性</div>
+                            <div class="text-xl font-bold text-blue-700">${summary.avg_authority_score ?? '—'}</div>
+                        </div>
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-center">
+                            <div class="text-xs text-amber-600">高/中/低</div>
+                            <div class="text-lg font-bold text-amber-700">${summary.authority_distribution?.high ?? 0}/${summary.authority_distribution?.medium ?? 0}/${summary.authority_distribution?.low ?? 0}</div>
+                        </div>
+                    `;
+                }
+
+                // 渲染文章列表
+                const listEl = assessDialog.querySelector('[data-assess-list]');
+                if (listEl) {
+                    listEl.innerHTML = items.map(item => {
+                        if (item.status === 'no_diagnosis') {
+                            return `<div class="rounded-lg border border-slate-200 px-4 py-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-sm font-medium text-slate-700">#${item.article_id} ${item.title}</span>
+                                    <span class="text-xs text-slate-400">未诊断</span>
+                                </div>
+                                <p class="mt-1 text-xs text-slate-400">${item.message ?? ''}</p>
+                            </div>`;
+                        }
+                        const levelColor = item.authority_level === 'high' ? 'text-emerald-700 bg-emerald-50 ring-emerald-100'
+                            : item.authority_level === 'medium' ? 'text-amber-700 bg-amber-50 ring-amber-100'
+                            : 'text-red-700 bg-red-50 ring-red-100';
+                        const tiers = item.priority_tiers ?? {};
+                        return `<div class="rounded-lg border border-slate-200 px-4 py-3">
+                            <div class="flex items-center justify-between">
+                                <span class="text-sm font-medium text-slate-900">#${item.article_id} ${item.title}</span>
+                                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${levelColor}">${item.authority_level_label ?? '—'} · ${item.authority_score ?? '—'}分</span>
+                            </div>
+                            <div class="mt-2 grid grid-cols-3 gap-2 text-xs text-slate-500">
+                                <div>域名权威: <span class="font-mono text-slate-700">${item.domain_authority_score ?? '—'}</span></div>
+                                <div>结构质量: <span class="font-mono text-slate-700">${item.content_structure_quality_score ?? '—'}</span></div>
+                                <div>引用可信: <span class="font-mono text-slate-700">${item.citation_credibility_score ?? '—'}</span></div>
+                            </div>
+                            <div class="mt-2 flex gap-2 text-xs">
+                                ${tiers.p0 ? `<span class="rounded bg-red-50 px-1.5 py-0.5 text-red-700">P0 立即优化: ${tiers.p0}项</span>` : ''}
+                                ${tiers.p1 ? `<span class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">P1 近期优化: ${tiers.p1}项</span>` : ''}
+                                ${tiers.p2 ? `<span class="rounded bg-slate-50 px-1.5 py-0.5 text-slate-600">P2 可选优化: ${tiers.p2}项</span>` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+                }
+            }
+
+            // 弹窗关闭按钮
+            assessDialog?.querySelectorAll('[data-assess-close]').forEach(btn => {
+                btn.addEventListener('click', () => assessDialog.close());
+            });
         });
     </script>
 @endpush

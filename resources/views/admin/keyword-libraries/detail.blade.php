@@ -25,6 +25,10 @@
                         <i data-lucide="plus" class="mr-2 h-4 w-4"></i>
                         {{ __('admin.keyword_detail.add_keyword') }}
                     </a>
+                    <a href="{{ route('admin.keyword-libraries.expand.preview', ['libraryId' => (int) $library->id]) }}" class="inline-flex min-h-10 items-center rounded-lg border border-purple-200 bg-purple-50 px-4 py-2 text-sm font-semibold text-purple-700 transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-purple-100 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2">
+                        <i data-lucide="sparkles" class="mr-2 h-4 w-4"></i>
+                        {{ __('admin.keyword_detail.ai_expansion') }}
+                    </a>
                 </div>
         </header>
 

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Admin;
-use App\Support\AdminWeb;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -242,92 +241,6 @@ class AdminDashboardQuickStartTest extends TestCase
             || $key === 'subtitle'
             || $key === 'recommendations_empty'
             || str_ends_with($key, '_desc');
-    }
-
-    public function test_welcome_modal_dismiss_url_is_relative_when_app_url_differs_from_origin(): void
-    {
-        config(['app.url' => 'https://configured.example']);
-
-        $admin = Admin::query()->create([
-            'username' => 'dashboard_origin_admin',
-            'password' => 'secret-123',
-            'email' => 'dashboard-origin@example.com',
-            'display_name' => 'Dashboard Origin Admin',
-            'role' => 'super_admin',
-            'status' => 'active',
-        ]);
-
-        $response = $this->actingAs($admin, 'admin')
-            ->get(route('admin.dashboard'));
-
-        $dismissPath = AdminWeb::routePath('admin.welcome.dismiss');
-        $escapedDismissPath = str_replace('/', '\\/', $dismissPath);
-        $html = $response->getContent();
-
-        $response->assertOk();
-        $this->assertStringContainsString($escapedDismissPath, $html);
-        $this->assertStringNotContainsString('https:\/\/configured.example'.$escapedDismissPath, $html);
-        $this->assertStringNotContainsString('https://configured.example'.$dismissPath, $html);
-    }
-
-    public function test_welcome_modal_dismiss_url_keeps_configured_subdirectory_without_absolute_host(): void
-    {
-        config(['app.url' => 'https://configured.example/geoflow']);
-
-        $admin = Admin::query()->create([
-            'username' => 'dashboard_subdirectory_admin',
-            'password' => 'secret-123',
-            'email' => 'dashboard-subdirectory@example.com',
-            'display_name' => 'Dashboard Subdirectory Admin',
-            'role' => 'super_admin',
-            'status' => 'active',
-        ]);
-
-        $response = $this->actingAs($admin, 'admin')
-            ->get(route('admin.dashboard'));
-
-        $dismissPath = AdminWeb::routePath('admin.welcome.dismiss');
-        $escapedDismissPath = str_replace('/', '\\/', $dismissPath);
-        $html = $response->getContent();
-
-        $response->assertOk();
-        $this->assertStringStartsWith('/geoflow/', $dismissPath);
-        $this->assertStringContainsString($escapedDismissPath, $html);
-        $this->assertStringNotContainsString('https:\/\/configured.example'.$escapedDismissPath, $html);
-        $this->assertStringNotContainsString('https://configured.example'.$dismissPath, $html);
-    }
-
-    public function test_project_intro_auto_opens_once_and_footer_link_remains_available(): void
-    {
-        $admin = Admin::query()->create([
-            'username' => 'dashboard_project_intro_admin',
-            'password' => 'secret-123',
-            'email' => 'dashboard-project-intro@example.com',
-            'display_name' => 'Project Intro Admin',
-            'role' => 'super_admin',
-            'status' => 'active',
-        ]);
-
-        $firstResponse = $this->actingAs($admin, 'admin')
-            ->get(route('admin.dashboard'))
-            ->assertOk();
-
-        $firstHtml = $firstResponse->getContent();
-        $this->assertStringContainsString('data-open-admin-welcome', $firstHtml);
-        $this->assertStringContainsString('"shouldAutoOpen":true', $firstHtml);
-        $this->assertSame(
-            'intro:'.config('geoflow.welcome_intro_version'),
-            (string) $admin->fresh()?->welcome_seen_version
-        );
-
-        $secondHtml = $this->actingAs($admin->fresh(), 'admin')
-            ->get(route('admin.dashboard'))
-            ->assertOk()
-            ->getContent();
-
-        $this->assertStringContainsString('data-open-admin-welcome', $secondHtml);
-        $this->assertStringContainsString('"shouldAutoOpen":false', $secondHtml);
-        $this->assertStringContainsString(__('admin.footer.project_intro_link'), $secondHtml);
     }
 
     public function test_admin_footer_links_to_locale_specific_help_docs(): void

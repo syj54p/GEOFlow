@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -399,6 +400,84 @@ class KeywordLibraryController extends Controller
         }
 
         return redirect()->route('admin.keyword-libraries.index')->with('message', __('admin.keyword_libraries.message.delete_success'));
+    }
+
+    /**
+     * AI 关键词拓展预览页。
+     */
+    public function expandPreview(Request $request, int $libraryId): View|RedirectResponse
+    {
+        $library = KeywordLibrary::query()->whereKey($libraryId)->firstOrFail();
+
+        $seedKeywords = trim((string) $request->query('seed_keywords', ''));
+        $maxResults = (int) $request->query('max_results', 5);
+        $maxResults = max(1, min(20, $maxResults));
+
+        $expandedKeywords = collect();
+        $error = null;
+
+        if ($seedKeywords !== '' || $library->keywords()->exists()) {
+            try {
+                $expansionService = new \App\Services\GeoFlow\KeywordExpansion\KeywordExpansionService();
+                $seeds = $seedKeywords !== '' 
+                    ? array_filter(array_map('trim', explode("\n", $seedKeywords)))
+                    : [];
+                
+                $expandedKeywords = $expansionService->expand($libraryId, $seeds, $maxResults);
+            } catch (\Throwable $e) {
+                $error = $e->getMessage();
+                Log::error('Keyword expansion preview failed', [
+                    'library_id' => $libraryId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return view('admin.keyword-libraries.expand-preview', [
+            'pageTitle' => __('admin.keyword_detail.ai_expansion'),
+            'activeMenu' => 'materials',
+            'adminSiteName' => AdminWeb::siteName(),
+            'library' => $library,
+            'seedKeywords' => $seedKeywords,
+            'maxResults' => $maxResults,
+            'expandedKeywords' => $expandedKeywords,
+            'error' => $error,
+        ]);
+    }
+
+    /**
+     * 执行 AI 关键词拓展并保存。
+     */
+    public function expandStore(Request $request, int $libraryId): RedirectResponse
+    {
+        $library = KeywordLibrary::query()->whereKey($libraryId)->firstOrFail();
+
+        $seedKeywords = trim((string) $request->input('seed_keywords', ''));
+        $maxResults = (int) $request->input('max_results', 5);
+        $maxResults = max(1, min(20, $maxResults));
+
+        $seeds = $seedKeywords !== '' 
+            ? array_filter(array_map('trim', explode("\n", $seedKeywords)))
+            : [];
+
+        try {
+            $expansionService = new \App\Services\GeoFlow\KeywordExpansion\KeywordExpansionService();
+            $expandedKeywords = $expansionService->expand($libraryId, $seeds, $maxResults);
+            
+            $importedCount = $expansionService->saveExpandedKeywords($libraryId, $expandedKeywords);
+
+            return redirect()->route('admin.keyword-libraries.detail', ['libraryId' => $libraryId])
+                ->with('message', __('admin.keyword_detail.message.expansion_success', ['count' => $importedCount]));
+        } catch (\Throwable $e) {
+            Log::error('Keyword expansion failed', [
+                'library_id' => $libraryId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->withErrors([
+                'expansion' => __('admin.keyword_detail.error.expansion_failed', ['error' => $e->getMessage()]),
+            ]);
+        }
     }
 
     /**

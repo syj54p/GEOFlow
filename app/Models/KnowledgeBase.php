@@ -47,6 +47,7 @@ class KnowledgeBase extends Model
         'chunk_sync_error',
         'chunk_sync_require_real_embedding',
         'chunk_synced_at',
+        'site_id',
     ];
 
     protected function casts(): array
@@ -65,6 +66,7 @@ class KnowledgeBase extends Model
             'chunk_embedding_model_id' => 'integer',
             'chunk_embedding_profile_version' => 'integer',
             'chunk_synced_at' => 'datetime',
+            'site_id' => 'integer',
         ];
     }
 
@@ -77,6 +79,53 @@ class KnowledgeBase extends Model
                 $knowledgeBase->ai_quality_content_length = mb_strlen($content, 'UTF-8');
             }
         });
+    }
+
+    /**
+     * 严格按站点过滤（Admin 面 / 归属操作）
+     *
+     * siteId = null 时不过滤（超管全局视图）。
+     */
+    public function scopeForSite($query, ?int $siteId)
+    {
+        return $query->when($siteId !== null, fn ($q) => $q->where('site_id', $siteId));
+    }
+
+    /**
+     * 混合可见性过滤（API 面租户查询）
+     *
+     * 租户可见：自有私有知识库（site_id = $siteId）+ 全局共享知识库（site_id IS NULL）。
+     * siteId = null 时不过滤（超管全局视图）。
+     */
+    public function scopeVisibleTo($query, ?int $siteId)
+    {
+        if ($siteId === null) {
+            return $query;
+        }
+
+        return $query->where(function ($q) use ($siteId) {
+            $q->where('site_id', $siteId)->orWhereNull('site_id');
+        });
+    }
+
+    /**
+     * 判断该知识库是否为全局共享（site_id 为 null）
+     */
+    public function isGlobal(): bool
+    {
+        return $this->site_id === null;
+    }
+
+    /**
+     * 判断该知识库是否对指定站点可见
+     */
+    public function isVisibleToSite(?int $siteId): bool
+    {
+        if ($siteId === null) {
+            return true; // 超管全局视图
+        }
+
+        return $this->isGlobal() || (int) $this->site_id === $siteId;
     }
 
     public function chunks(): HasMany

@@ -231,7 +231,6 @@ return array_replace_recursive($base, [
         'project_github_link' => 'GitHub проекта',
         'changelog_link' => 'История изменений',
         'help_docs_link' => 'Документация',
-        'project_intro_link' => 'О проекте',
     ],
     'login' => [
         'title' => 'Вход администратора',

@@ -7,8 +7,12 @@ namespace App\Services\GeoFlow\GeoDiagnosis;
 use App\Models\Article;
 use App\Models\GeoDiagnosisRun;
 use App\Models\GeoDiagnosisSetting;
+use App\Services\GeoFlow\GeoDiagnosis\AuthorityScorer;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\CanonicalLinkChecker;
+use App\Services\GeoFlow\GeoDiagnosis\Checkers\CitationCredibilityChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\CompetitorQuoteChecker;
+use App\Services\GeoFlow\GeoDiagnosis\Checkers\ContentStructureQualityChecker;
+use App\Services\GeoFlow\GeoDiagnosis\Checkers\DomainAuthorityChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\FaqAndDefinitionChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\H1TitleChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\HeadingHierarchyChecker;
@@ -35,6 +39,7 @@ final class GeoDiagnosisOrchestrator
     public function __construct(
         private readonly GeoDiagnosisScorer $scorer,
         private readonly GeoDiagnosisRecommendationEngine $recommendationEngine,
+        private readonly AuthorityScorer $authorityScorer,
     ) {
         $this->checkers = $this->buildCheckers();
     }
@@ -105,6 +110,9 @@ final class GeoDiagnosisOrchestrator
             // 计算评分
             $scores = $this->scorer->score($checkResults, $settings);
 
+            // 计算权威性评分
+            $authorityScores = $this->authorityScorer->score($checkResults);
+
             // 汇总建议
             $compiled = $this->recommendationEngine->compile($checkOutputs);
 
@@ -117,6 +125,12 @@ final class GeoDiagnosisOrchestrator
                 'knowledge_alignment_score' => $scores['knowledge_alignment_score'],
                 'technical_geo_score' => $scores['technical_geo_score'],
                 'ai_visibility_score' => $scores['ai_visibility_score'],
+                // 权威性评分
+                'authority_score' => $authorityScores['authority_score'],
+                'authority_level' => $authorityScores['authority_level'],
+                'domain_authority_score' => $authorityScores['domain_authority_score'],
+                'content_structure_quality_score' => $authorityScores['content_structure_quality_score'],
+                'citation_credibility_score' => $authorityScores['citation_credibility_score'],
                 'findings' => $compiled['findings'],
                 'recommendations' => $compiled['recommendations'],
             ]);
@@ -347,8 +361,13 @@ final class GeoDiagnosisOrchestrator
             new CanonicalLinkChecker(),
 
             // AI 可见度 (AV)
-            new keywordRankChecker(),
+            new KeywordRankChecker(),
             new CompetitorQuoteChecker(),
+
+            // 权威性评估 (Authority)
+            new DomainAuthorityChecker(),
+            new ContentStructureQualityChecker(),
+            new CitationCredibilityChecker(),
         ];
     }
 }

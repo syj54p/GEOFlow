@@ -11,7 +11,6 @@ use App\Models\Task;
 use App\Models\TaskRun;
 use App\Models\Title;
 use App\Models\TitleLibrary;
-use App\Services\Admin\AdminWelcomeModalService;
 use App\Services\GeoFlow\AiExecutionContextFactory;
 use App\Services\GeoFlow\JobQueueService;
 use App\Services\GeoFlow\WorkerExecutionService;
@@ -69,7 +68,7 @@ if (! Schema::hasTable('admin_activity_logs')) {
         $table->timestamp('created_at')->useCurrent();
     });
 }
-$admin = Admin::query()->create(['username' => 'topic_browser', 'password' => 'topic-browser-test-only', 'email' => 'topic-browser@example.test', 'display_name' => '专题本地验收', 'role' => 'super_admin', 'status' => 'active', 'welcome_seen_version' => app(AdminWelcomeModalService::class)->currentWelcomeVersionKey()]);
+$admin = Admin::query()->create(['username' => 'topic_browser', 'password' => 'topic-browser-test-only', 'email' => 'topic-browser@example.test', 'display_name' => '专题本地验收', 'role' => 'super_admin', 'status' => 'active']);
 $model = new AiModel(['name' => '本地测试模型（固定验收结果）', 'api_key' => app(ApiKeyCrypto::class)->encrypt('test-only-key'), 'model_id' => 'browser-test', 'model_type' => 'chat', 'api_url' => 'https://model.invalid/v1', 'status' => 'active']);
 $model->forceFill(['owner_admin_id' => $admin->id, 'access_scope' => AiModel::ACCESS_SCOPE_USER_CONTENT])->save();
 $library = TitleLibrary::query()->create(['name' => 'GEO 专题测试标题库']);

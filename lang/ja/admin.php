@@ -231,7 +231,6 @@ return array_replace_recursive($base, [
         'project_github_link' => 'プロジェクト GitHub',
         'changelog_link' => '更新履歴',
         'help_docs_link' => 'ヘルプ文書',
-        'project_intro_link' => 'プロジェクト紹介',
     ],
     'login' => [
         'title' => '管理者ログイン',
