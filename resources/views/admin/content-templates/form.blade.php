@@ -143,7 +143,7 @@
                     <p class="mt-1 text-sm text-gray-500">AI 生成内容时使用的 Prompt 模板，使用 {'{{'}}变量名{{'}}'} 作为占位符</p>
                 </div>
                 <div class="px-6 py-5">
-                    <textarea name="prompt_template" id="prompt_template" rows="12" class="block w-full rounded-lg border-gray-300 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="请为以下关键词生成一篇{{content_type}}类型的文章：&#10;&#10;关键词：{{keywords}}&#10;目标受众：{{audience}}">{{ old('prompt_template', $template->prompt_template ?? '') }}</textarea>
+                    <textarea name="prompt_template" id="prompt_template" rows="12" class="block w-full rounded-lg border-gray-300 font-mono text-sm shadow-sm focus:border-blue-500 focus:ring-blue-500" placeholder="请为以下关键词生成一篇@{{content_type}}类型的文章：&#10;&#10;关键词：@{{keywords}}&#10;目标受众：@{{audience}}">{{ old('prompt_template', $template->prompt_template ?? '') }}</textarea>
                     @error('prompt_template')
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror

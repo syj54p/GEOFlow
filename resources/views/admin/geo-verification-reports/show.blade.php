@@ -158,7 +158,11 @@
             </div>
             <div class="px-6 py-5">
                 <div class="prose max-w-none">
-                    {!! $report->report_html !!}
+                    @php
+                        // 后台只保留一个页面标题 h1，嵌入报告的标题降级显示（导出的独立文件仍保留 h1）。
+                        $embeddedReportHtml = str_replace('</h1>', '</h2>', preg_replace('/<h1\b([^>]*)>/i', '<h2$1>', (string) $report->report_html));
+                    @endphp
+                    {!! $embeddedReportHtml !!}
                 </div>
             </div>
         </div>
