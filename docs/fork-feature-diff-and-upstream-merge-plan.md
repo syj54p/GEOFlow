@@ -315,7 +315,7 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 
 **已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个全量跟版提交 `e3cf30a..c7d17d7`，以及 `63e90f7`/`c8605c2`/`d086312`/`24a4d39` 四篇文档与安全处置、`0a82a97` 的 PR #180 取证、`7d0717b` 的 #173 部分摘取）。
 
-**远端状态（2026-12-10 实测 `git rev-parse myfork/dev-local`）**：`myfork/dev-local` = `24a4d398`，即 §9#3 授权那一次快进推送已到位；**`0a82a974` 与 `7d0717bc` 两笔尚未推送**（需新授权，见 §9#12）。`origin` 始终只有只读 fetch，未推送、未开 PR。
+**远端状态（2026-12-10 实测）**：`myfork/dev-local` = `7c4a5f90`，与本地一致（`0a82a974`/`7d0717bc`/`7c4a5f90` 已快进推送到位）。`origin` 始终只有只读 fetch：`git ls-remote --heads origin` 是上游自带的 63 个分支，**不存在 `dev-local`**，未推送、未开 PR。
 
 **没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、PR #180 遗留工作树与分支清理、`7d0717bc` 的备份推送 —— 见 §9。
 
@@ -336,5 +336,5 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
 | 10 | `git fetch --unshallow origin` 取回上游完整历史（§2） | **已授权并执行 2026-12-10** ⇒ `origin/main` 443 提交、62 分支全部可比，取证结论是“无第 14 项可跟” |
 | 11 | 清理 PR #180 的遗留：链接工作树 `D:/wwwroot/GEOFlow-qr-commit`、本地与 `myfork` 上的 `codex/remove-admin-qr-entry`（§2 末节） | 待定 —— `git worktree remove` + `git branch -D` + 远端分支删除都属破坏性操作，需明确授权；`ef60a4d3` 不在 `dev-local` 历史里，删掉后只能从 GitHub 侧找回 |
-| 12 | 把 `7d0717bc` 推到 `myfork/dev-local` 备份 | **未执行** —— §9#3 的授权只覆盖当时 `d0863127..24a4d398` 那一次快进推送；新提交需要新的授权 |
+| 12 | 把 `7d0717bc` 等提交推到 `myfork/dev-local` 备份 | **已授权并执行 2026-12-10**：普通快进 `git push myfork dev-local:dev-local` → `24a4d398..7c4a5f90`，不带标签、不强制。核验 `git ls-remote myfork refs/heads/dev-local` = `7c4a5f90`（与本地一致），`git ls-remote --heads origin` 共 63 个分支且**不含 `dev-local`** ⇒ 上游未被推送过 |
 
