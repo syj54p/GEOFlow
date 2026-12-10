@@ -28,15 +28,28 @@
 
 > 版本号这条要单独注意：fork 的 `version.json` 还停在 3.2.0-beta.2，而上游 `4bac61b` 已“准备 3.2.1 生产安装与升级”。站点自带更新中心会读 `version.json`/归档 URL，**不跟版就等于把上游的安装/升级修复挡在门外**。
 
-### ⚠️ 本仓是浅克隆，跟版口径要按此限定（2026-12-10 补记）
+### 浅克隆已修正 + 上游 62 个 `codex/*` 分支的完整取证（2026-12-10）
 
-`git rev-parse --is-shallow-repository` = **true**，`.git/shallow` 的日期是 2026-10-31，且 `origin/main` 全链只有 **14 个提交**，其根提交正是本节记录的“分叉点” `25e42f0`。由此：
+**背景**：本仓原先是 **single-branch 浅克隆**（`remote.origin.fetch` 只有 `+refs/heads/main:refs/remotes/origin/main`，`.git/shallow` = `25e42f0`，日期 2026-10-31），所以 `origin/main` 只看得到 14 个提交、且对多数分支 `git merge-base` 返回空。`D:\wwwroot\GEOFlow-qr-commit` 也不是独立克隆，而是 `gitdir: D:/wwwroot/GEOFlow/.git/worktrees/GEOFlow-qr-commit` 的**链接工作树**，与主仓共用同一对象库和同一份 shallow 文件 ⇒ 本机此前不存在完整历史。
 
-- 本文的 **merge-base `25e42f0` 很可能只是浅克隆的截断边界，不是真正的分叉提交**。“落后 13”是相对这条截断后的 `origin/main` 计算的，方向上安全（不会漏掉 main 上的新提交），但**不等于上游全部历史都已比对过**。
-- 上游除 `main` 外还有 **62 个 `codex/*` 分支**。逐个取证后分两类：
-  - **7 个是 `main` 的 PR 源分支**（`origin/main..tip` 只有 1–3 个提交）：`release-3.2.1-20261110`、`release-3.2.1-readme`、`local-updates-20261101`、`fix-long-thinking-timeouts`、`theme-major-compatibility`、`glm-output-diagnostics`、`admin-controls-version-notices`。它们对应的 squash 提交 #168/#169/#171/#175/#176 **已经在路线 A 里摘进来了**（其中 `55927b7d`、`1f6ede32` 与 main 侧提交树完全一致，`00d0f2c0`/`55927b7d`/`7417a744` 用 `git cherry` 判定为 main 已有同 patch），**没有额外未跟的内容**。
-  - **其余 55 个与 `origin/main` 没有共同祖先**（`git merge-base` 空输出，各自带 `25e42f0` 之前的根，例如 `topics-and-theme-library` 有 423 个提交、tip 停在 2026-10-01）。这是浅克隆造成的**不可比**，不能据此断言“上游有 400 个未并入提交”，也不能断言它们已被吸收。
-- 结论：**路线 A 的清单在 `main` 口径内是完备的**；若要把 `codex/*` 那批历史纳入跟版判断，需先 `git fetch --unshallow origin`（只读操作，但会显著增大对象库、影响并行会话看到的提交图，需单独授权）。
+维护者授权后执行 `git fetch --unshallow origin '+refs/heads/*:refs/remotes/origin/*'`（只读远端，未推送）：
+
+| 核验项 | 修正前 | 修正后 |
+| --- | --- | --- |
+| `origin/main` 历史深度 | 14 | **443**（tip 仍是 `c6be545`，2026-12-02） |
+| `25e42f0` 是否有父提交 | 无（浅边界假象） | 有（`f3aab854`） |
+| 真实 merge-base | `25e42f0` | **仍是 `25e42f0`（2026-10-26）** ⇒ 分叉点是真的，§4/§5 的“落后 13”“31 个双改文件”口径成立 |
+| 落后 / 领先 | 13 / 24 | 13 / **37**（含本次跟版与文档提交） |
+| 与 main 无共同祖先的分支 | 55 / 62 | **0 / 62** |
+| `dev-local` 完整深度 | 38 | **468** |
+
+**62 个分支的三重取证**：
+
+1. **tip 日期筛选** —— 只有 **7 个**分支的 tip 晚于分叉点：`release-3.2.1-readme`(11-08)、`local-updates-20261101`(11-01)、`release-3.2.1-20261110`(11-10)、`glm-output-diagnostics`(11-13)、`theme-major-compatibility`(11-08)、`fix-long-thinking-timeouts`(11-13)、`admin-controls-version-notices`(11-12)。其余 55 个 tip 都早于 2026-10-26，是 squash 合并后未删除的历史 PR 快照（如 `topics-and-theme-library` 423 提交 / tip 10-01、`admin-ai-config-sharing` tip 09-03）。
+2. **新增文件存在性（决定性判据）** —— 把 62 个分支相对各自主干 merge-base **新增的每个文件**逐个在 `origin/main` 里核对，**缺失总数 = 0**，即上游没有任何绕过 `main` 落地的文件。注意取证命令必须用 `git ls-tree --name-only origin/main -- "$path"`；`git cat-file -e origin/main:"$path"` 会被 MSYS 把 `:` 与 `/` 改写成反斜杠路径，从而**批量假报缺失**（本文初版就是这样误判出“7 个 CLI workflow 未并入”，实际 `origin/main` 与 fork 的 `ca125601 (#145)` 都有）。
+3. **祖先与 patch-id** —— 20 个分支 tip 已是 `origin/main` 的祖先（直接进主干），42 个不是（squash 合并后 tip 永不成为祖先），与判据 2 一致。7 个晚于分叉点的分支已用 patch-id/树比对确认对应关系：`00d0f2c0` ≡ main `8b32e2c`(**#173**)、`7417a744` ≡ `970d42a`(**#170**)、`55927b7d` ≡ `6976eec`(**#176**)、`1f6ede32` 与 `bb8bde2`(**#168**) 树完全一致。
+
+**结论：不需要再“把原版新增的拉下来比对合并”。** 上游所有功能代码只经 `main` 落地，而 `main` 领先我们的 13 个提交已逐条处理完（8 摘 / 5 挂，见 §6 执行结果）；`codex/*` 分支里没有第 14 项。剩下的待定项仍然只是 §6 那 5 个挂起提交（#184/#182/#166/#173/#178）。
 
 ## 3. 二开新增特性（fork 独有，上游没有对应实现）
 
@@ -271,5 +284,5 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 7 | AdminWelcome 取舍（§5 第 4 档）：恢复模块，还是连上游带进来的 2 个测试一起删 | 待定 —— 决定后才能摘 `8b32e2c`(#173) |
 | 8 | `66d8c70`(#178) 与 `df77389`(#166) | 阻塞 —— 需等爬虫会话提交 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` |
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
-| 10 | 是否 `git fetch --unshallow origin` 以取回上游完整历史（§2 的浅克隆限定） | 待定 —— 只读远端，但会增大对象库并改变并行会话看到的提交图；不做也不影响 `main` 口径内的跟版 |
+| 10 | `git fetch --unshallow origin` 取回上游完整历史（§2） | **已授权并执行 2026-12-10** ⇒ `origin/main` 443 提交、62 分支全部可比，取证结论是“无第 14 项可跟” |
 
