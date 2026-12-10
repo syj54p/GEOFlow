@@ -135,10 +135,10 @@ done | sort -n
 | `29a6c82` (#184) | 路线 A 明确排除：projects / 城市分站 / 四级 RBAC，撞 fork 侧 22 个文件 |
 | `c6be545` (#182) | 见上方“例外”说明，单独摘会让 `canUseApiTokens()` 调用未定义方法 |
 | `df77389` (#166) | 需要 `config/geoflow.php` 与 `AppServiceProvider.php`，**当前被并行会话占用（未提交）**；且会改 `docs/agent-config/AGENTS.md` |
-| `8b32e2c` (#173) | 冲突含 `app/Services/Admin/AdminWelcomeModalService.php` 等 **fork 已删除的模块**，并把上游 2 个 AdminWelcome 测试作为新文件带回 ⇒ 会测一个不存在的模块。等 §9#5 决策（恢复模块 vs 删除测试），且删除文件属红线需单独授权 |
+| `8b32e2c` (#173) | 冲突含 `app/Services/Admin/AdminWelcomeModalService.php` 等 **fork 已删除的模块**，并把上游 2 个 AdminWelcome 测试作为新文件带回 ⇒ 会测一个不存在的模块。等 §9#7 决策（恢复模块 vs 删除测试），且删除文件属红线需单独授权 |
 | `66d8c70` (#178) | 需要 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`docker-compose.yml` —— 前三个在并行会话的未提交改动里，cherry-pick 会覆盖他人的在制工作，**挂起等对方提交** |
 
-闸门复跑（先 `artisan config:clear && route:clear`，原因见 §7#9）：`AdminUiV3RouteRegistryTest` OK 11/2046；`AdminLocaleSwitchTest` OK 4/60；`ReleaseVersionMappingTest` OK 5/15（仅在覆盖 `.env` 的陈旧 URL 后，见 §7#10）；`VolcengineMultimodalEmbeddingRouteTest`+`WorkerExecutionServiceMaxTokensTest`+`AdminAiModelsPageTest`+`AdminAiVisibilityAnalyticsTest`+`CategoryYearFilterTest`+`KnowledgeChunkEmbeddingSyncTest`+`ArticlePermalinkRoutingTest` 合计 178/960 断言，仅 1 例失败且属并行会话未提交的 llms.txt 改写（`SiteDiscoveryController::llms()` 被改成 `'# '.$resolvedSiteName` 并新增 `## Site`/`## About / Canonical Entity`），与跟版无关。主题包相关测试仍撞 §7#3 的 Windows 路径守卫。
+闸门复跑（先 `artisan config:clear && route:clear`，原因见 §7#9）：`AdminUiV3RouteRegistryTest` OK 11/2046；`AdminLocaleSwitchTest` OK 4/60；`ReleaseVersionMappingTest` OK 5/15（当时需覆盖 `.env` 的陈旧 URL；该 URL 已于同日修正，现在与 `SecurityReleaseMetadataTest` 一起 **OK 9/123** 无需覆盖，见 §7#10）；`VolcengineMultimodalEmbeddingRouteTest`+`WorkerExecutionServiceMaxTokensTest`+`AdminAiModelsPageTest`+`AdminAiVisibilityAnalyticsTest`+`CategoryYearFilterTest`+`KnowledgeChunkEmbeddingSyncTest`+`ArticlePermalinkRoutingTest` 合计 178/960 断言，仅 1 例失败且属并行会话未提交的 llms.txt 改写（`SiteDiscoveryController::llms()` 被改成 `'# '.$resolvedSiteName` 并新增 `## Site`/`## About / Canonical Entity`），与跟版无关。主题包相关测试仍撞 §7#3 的 Windows 路径守卫。
 
 ### Step 0 · 先把 fork 自己的闸门跑绿（不带上游改动）
 
@@ -211,12 +211,12 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 2 | **CLI 覆盖产物漂移** | `php scripts/export-management-coverage.php --check` → `Management contract drift: docs/api/management-coverage.json`。已提交产物 `admin_route_count: 422`，且 `content-templates / geo-knowledge / geo-verification-reports / citation-verifications` 出现次数 = 0 | 在**干净树**上重跑生成（不带 `--check`）并提交产物。**不要在当前脏树上跑**：脚本按 `admin.*` 全量导出，会把别人未提交的爬虫路由一起烘进产物 |
 | 3 | 全页烟雾测试在本机跑不起来 | `app/Support/Site/SiteThemePackageStorage.php:248` `assertChain()` 以 `if (! str_starts_with($absolute, '/'))` 判绝对路径，Windows 盘符路径直接 `invalid_path` → 「模板包包含不允许的路径。」 | Linux CI 正常。本机验证请用 §8 的绕行方式（跳过 `admin.site-settings.theme-packages.*`），或把该守卫改成平台感知判定（需另开一个小改动并单独验证） |
 | 4 | 本机 PHP 缺 sqlite 扩展，Feature 测试全挂 | 报 `could not find driver (Connection: sqlite, Database: :memory:)`；`phpunit.xml` 固定 sqlite。DLL 在 `D:/BtSoft/php/83/ext` 但未启用 | 临时：`D:/BtSoft/php/83/php.exe -d extension=pdo_sqlite -d extension=sqlite3 vendor/phpunit/phpunit/phpunit …`；长期：在 `php.ini` 启用（属系统配置改动，需你授权） |
-| 5 | **`public/info.php` 是 `<?php phpinfo();` 且已入库** | `git ls-files` 命中，文件由 fork 新增 | 生产可达即泄露 PHP 版本/路径/环境变量。**建议删除并加部署检查**；删除文件属破坏性操作，等你确认后执行 |
-| 6 | 根目录遗留调试脚本 | `test-skill-integration.php`（已入库，用法写在文件头注释） | 建议移入 `tests/` 或删除（同上，需确认） |
+| 5 | ~~**`public/info.php` 是 `<?php phpinfo();` 且已入库**~~ **已删除** | 2026-12-10 维护者授权后 `git rm public/info.php`（该文件由 fork 在 `9009bc5` 引入，非上游自带） | 该文件在 `public/` 下 = 站点根，生产可达即泄露 PHP 版本/路径/环境变量。全仓 grep 无任何代码引用它（只有本文档提及），删除无回归。**部署侧的 phpinfo 探测检查仍建议加** |
+| 6 | 根目录遗留调试脚本 | `test-skill-integration.php`（117 行，`04f207b` 引入，用法写在文件头注释） | 建议移入 `tests/`。**注意它不在 `public/` 下，正常 Nginx 站点根指 `public/` 时公网不可达**，风险远低于 #5；仍属删除/移动文件，等确认 |
 | 7 | 新模块视图基本是硬编码中文 | 例：`resources/views/admin/geo-verification-reports/show.blade.php:12` “GEO 验证报告详情”、`:53` “报告摘要”、`:133` “优化建议”、`:157` “完整报告”、`:174` “元数据”；`app/Services/GeoFlow/GeoVerificationReport/GeoVerificationReportService.php:456` 报告 HTML 内 “GEO 验证报告”、`:441` 评分等级 “优秀/良好/及格/需改进” | 与上游 7 语种约定不一致。合并后统一补 `lang/*/…`；本次只补了**导航与页面标题**的 i18n（见 §8） |
 | 8 | 版本落后且标签语义混乱 | fork `version.json` = 3.2.0-beta.2，上游 = 3.2.1；本地 `v3.2.1` 标签指向上游提交 `4bac61b` | **已随路线 A 解决版本 half**：摘 `970d42a`/`4bac61b` 后 `version.json` = `3.2.1`、`release_date` = `2026-11-10`。标签仍混乱：本地 `v3.2.1` 指向上游提交，跟版后给 fork 自己的发布打独立标签（如 `v3.2.1-geo.1`），别复用上游标签名 |
 | 9 | **`bootstrap/cache/config.php` 会让所有 `RefreshDatabase` 测试假性报错** | 为本地站点预览跑过 `artisan config:cache` 后，缓存里写死 `'env' => 'production'`；`Tests\TestCase` 虽然把 `APP_ENV` 设成 `testing`，但缓存配置优先级更高 ⇒ `migrate:fresh` 认为是生产库、弹交互确认 ⇒ `Mockery\Exception\BadMethodCallException: Received Mockery_1_Illuminate_Console_OutputStyle::askQuestion()`，一次跑 6 个文件就是 160 errors / 45 assertions | **跑 Feature 测试前先 `php artisan config:clear && php artisan route:clear`**（route 缓存同样会让路由闸门测的是旧路由表）。验证过：清缓存后 `AdminLocaleSwitchTest` 从 4 errors 变 OK 4/60。不要把 config 缓存留在仓库里 |
-| 10 | 本机 `.env` 的更新元数据 URL 陈旧，导致 2 例单元测试红 | `.env:213` 仍是 `https://raw.githubusercontent.com/yaojingang/GEOFlow/main/version.json`，而路线 A 摘进来的 `.env.example:210` / `.env.prod.example:189` 已改为 `https://github.com/yaojingang/GEOFlow/releases/latest/download/version.json`；`tests/Unit/ReleaseVersionMappingTest.php:52` 断言两者一致 ⇒ 2 failures | 把 `.env:213` 同步成 releases/latest。属 `.env` 改动（红线），**等授权**；已用环境变量覆盖法验证：`GEOFLOW_UPDATE_METADATA_URL=…releases/latest… phpunit tests/Unit/ReleaseVersionMappingTest.php` → OK 5 tests / 15 assertions，证明不是代码回归 |
+| 10 | ~~本机 `.env` 的更新元数据 URL 陈旧，导致 2 例单元测试红~~ **已修复** | `.env:213` 原先仍是 `https://raw.githubusercontent.com/yaojingang/GEOFlow/main/version.json`，而路线 A 摘进来的 `.env.example:210` / `.env.prod.example:189` 已改为 `https://github.com/yaojingang/GEOFlow/releases/latest/download/version.json`；`tests/Unit/ReleaseVersionMappingTest.php:52` 断言两者一致 ⇒ 2 failures | 2026-12-10 维护者授权后已把 `.env:213` 同步成 releases/latest，实测 `ReleaseVersionMappingTest` + `SecurityReleaseMetadataTest` → **OK 9 tests / 123 assertions**（不再需要环境变量覆盖）。`.env` 未入库，无需提交 |
 
 ## 8. 本次交付：四个模块的侧栏入口
 
@@ -244,17 +244,21 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 
 **已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个跟版提交）。**未向任何远端推送。**
 
-**没做（等你定）**：§7 的 10 项存量问题、页脚取舍、`public/info.php` 删除、新模块视图的完整 i18n 重写（见 §9）。
+**没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、AdminWelcome 取舍 —— 见 §9。
 
-## 9. 待你拍板
+## 9. 决策状态
 
-已定并已执行：**路线 A**（§6 执行结果）与 **AGENTS「提交」条款改写**（`AGENTS.md` + `docs/agent-config/AGENTS.md` 已改为“只提交到本地 `dev-local`，禁止向 `origin` 推送/开 PR”，推送 `myfork` 需单独授权）。
+| # | 事项 | 状态 |
+| --- | --- | --- |
+| — | 跟版路线 | **已定并执行：路线 A**（§6 执行结果） |
+| — | AGENTS「提交」条款 | **已改写**（`AGENTS.md` + `docs/agent-config/AGENTS.md`：只提交到本地 `dev-local`，禁止向 `origin` 推送/开 PR） |
+| 1 | 本机 `.env:213` 同步成 `releases/latest`（§7#10） | **已授权并执行 2026-12-10**，`ReleaseVersionMappingTest`+`SecurityReleaseMetadataTest` → OK 9/123 |
+| 2 | 删除 `public/info.php`（§7#5） | **已授权并执行 2026-12-10**（`git rm`） |
+| 3 | 推送 `dev-local` 到 `myfork` 备份 | **已授权**，本次执行普通快进推送（不强制、不带标签、不动 `origin`） |
+| 4 | 页脚：恢复上游 6 个外链，还是保留精简版并改测试（§7#1） | 待定 |
+| 5 | 根目录 `test-skill-integration.php` 移入 `tests/` 还是删除（§7#6） | 待定 —— 它在仓库根，站点根指 `public/` 时公网不可达，优先级低于已删的 #2 |
+| 6 | 本机 `php.ini` 启用 `pdo_sqlite`/`sqlite3`（§7#4） | 待定 —— 属系统配置改动 |
+| 7 | AdminWelcome 取舍（§5 第 4 档）：恢复模块，还是连上游带进来的 2 个测试一起删 | 待定 —— 决定后才能摘 `8b32e2c`(#173) |
+| 8 | `66d8c70`(#178) 与 `df77389`(#166) | 阻塞 —— 需等爬虫会话提交 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` |
+| 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
 
-1. 是否授权把本机 `.env:213` 的 `GEOFLOW_UPDATE_METADATA_URL` 同步成 `releases/latest`（§7#10，2 例单元测试红）。
-2. 页脚：恢复上游 6 个外链，还是保留精简版并改测试（§7#1）。
-3. 是否授权删除 `public/info.php` 与根目录 `test-skill-integration.php`（§7#5、#6）。
-4. 本机是否启用 `pdo_sqlite`/`sqlite3` 扩展（属 `php.ini` 改动，§7#4）。
-5. AdminWelcome 取舍（§5 第 4 档）：决定后才能摘 `8b32e2c`(#173) —— 恢复模块，还是连上游带进来的 AdminWelcome 测试一起删（删除需单独授权）。
-6. `66d8c70`(#178) 与 `df77389`(#166) 需要等爬虫会话把 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` 提交后再摘。
-7. 是否授权推送 `dev-local` 到 `myfork` 备份（本次只做了本地提交，未推送）。
-8. 租户/权限权威模型（§6 Step 2）—— 只有走路线 B 才需要现在定；当前未定。
