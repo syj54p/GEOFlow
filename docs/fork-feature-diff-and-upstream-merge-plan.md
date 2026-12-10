@@ -18,15 +18,25 @@
 | --- | --- | --- |
 | 上游远端 | `origin` → https://github.com/yaojingang/GEOFlow.git | `git remote -v` |
 | 备份远端 | `myfork` → https://github.com/syj54p/GEOFlow.git | `git remote -v` |
-| 本地分支 | `dev-local` @ `85d5745`（2026-11-09） | `git log --oneline -1` |
+| 本地分支 | `dev-local` @ `c8605c2`（本文档写作时；起点基线为 `85d5745`，2026-11-09） | `git log --oneline -1` |
 | 上游分支 | `origin/main` @ `c6be545`（2026-12-02） | `git log --oneline -1 origin/main` |
-| 落后 / 领先 | 13 / 24 | `git rev-list --left-right --count origin/main...dev-local` |
+| 落后 / 领先 | 13 / 24（本文写作时已推进到 13 / 37） | `git rev-list --left-right --count origin/main...dev-local` |
 | 差异 | 219 files, +31,716 / −1,316 | `git diff --shortstat $(git merge-base …) dev-local` |
 | fork 独有迁移 | 22 个 | `git diff --diff-filter=A -- database/migrations` |
 | 版本号 | fork `version.json` = **3.2.0-beta.2**；上游 = **3.2.1** | `git show <ref>:version.json` |
 | 本地 `v3.2.1` 标签 | 指向**上游提交** `4bac61b`，不是 fork 自己的发布点 | `git tag -v v3.2.1` |
 
 > 版本号这条要单独注意：fork 的 `version.json` 还停在 3.2.0-beta.2，而上游 `4bac61b` 已“准备 3.2.1 生产安装与升级”。站点自带更新中心会读 `version.json`/归档 URL，**不跟版就等于把上游的安装/升级修复挡在门外**。
+
+### ⚠️ 本仓是浅克隆，跟版口径要按此限定（2026-12-10 补记）
+
+`git rev-parse --is-shallow-repository` = **true**，`.git/shallow` 的日期是 2026-10-31，且 `origin/main` 全链只有 **14 个提交**，其根提交正是本节记录的“分叉点” `25e42f0`。由此：
+
+- 本文的 **merge-base `25e42f0` 很可能只是浅克隆的截断边界，不是真正的分叉提交**。“落后 13”是相对这条截断后的 `origin/main` 计算的，方向上安全（不会漏掉 main 上的新提交），但**不等于上游全部历史都已比对过**。
+- 上游除 `main` 外还有 **62 个 `codex/*` 分支**。逐个取证后分两类：
+  - **7 个是 `main` 的 PR 源分支**（`origin/main..tip` 只有 1–3 个提交）：`release-3.2.1-20261110`、`release-3.2.1-readme`、`local-updates-20261101`、`fix-long-thinking-timeouts`、`theme-major-compatibility`、`glm-output-diagnostics`、`admin-controls-version-notices`。它们对应的 squash 提交 #168/#169/#171/#175/#176 **已经在路线 A 里摘进来了**（其中 `55927b7d`、`1f6ede32` 与 main 侧提交树完全一致，`00d0f2c0`/`55927b7d`/`7417a744` 用 `git cherry` 判定为 main 已有同 patch），**没有额外未跟的内容**。
+  - **其余 55 个与 `origin/main` 没有共同祖先**（`git merge-base` 空输出，各自带 `25e42f0` 之前的根，例如 `topics-and-theme-library` 有 423 个提交、tip 停在 2026-10-01）。这是浅克隆造成的**不可比**，不能据此断言“上游有 400 个未并入提交”，也不能断言它们已被吸收。
+- 结论：**路线 A 的清单在 `main` 口径内是完备的**；若要把 `codex/*` 那批历史纳入跟版判断，需先 `git fetch --unshallow origin`（只读操作，但会显著增大对象库、影响并行会话看到的提交图，需单独授权）。
 
 ## 3. 二开新增特性（fork 独有，上游没有对应实现）
 
@@ -261,4 +271,5 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 7 | AdminWelcome 取舍（§5 第 4 档）：恢复模块，还是连上游带进来的 2 个测试一起删 | 待定 —— 决定后才能摘 `8b32e2c`(#173) |
 | 8 | `66d8c70`(#178) 与 `df77389`(#166) | 阻塞 —— 需等爬虫会话提交 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` |
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
+| 10 | 是否 `git fetch --unshallow origin` 以取回上游完整历史（§2 的浅克隆限定） | 待定 —— 只读远端，但会增大对象库并改变并行会话看到的提交图；不做也不影响 `main` 口径内的跟版 |
 
