@@ -5,7 +5,7 @@
 
 ## 1. 结论速览
 
-- **“合并上游”的方向只有一个：把上游改动拉进这份私有二开线**。维护者已确认**不向原版提 PR、不做功能回流**；`yaojingang/GEOFlow` 是开源上游，只作为修复与新特性的来源。你自己的 `myfork` = `syj54p/GEOFlow` 是 `dev-local` 的备份远端，也不存在“合并 fork”。
+- **“合并上游”的方向只有一个：把上游改动拉进这份私有二开线**。维护者已确认**不向原版提 PR、不做功能回流**；`yaojingang/GEOFlow` 是开源上游，只作为修复与新特性的来源。你自己的 `myfork` = `syj54p/GEOFlow` 是 `dev-local` 的备份远端，也不存在“合并 fork”。历史上对外只提交过 **1 个 PR（#180，2026-11-26 开、2026-12-02 被上游关闭未合并）**，它是旧「提交」条款的产物，取证与遗留分支见 §2 末节。
 - ✅ 规则冲突已消除（2026-12-10 改写）：`AGENTS.md` 与 `docs/agent-config/AGENTS.md` 原先要求「推 `codex/` 功能分支 → 对上游 `main` 开 PR → 检查通过后合并」，现已改为「只提交到本地 `dev-local`；`origin` 仅只读 fetch 跟版；禁止向 `origin` 推送、禁止在上游开 PR；推送 `myfork` 备份需单独授权」，并写入了 pathspec 提交纪律与并行会话保护。跟版若带回上游对该文件的修改，保留私有版口径。
 - 分叉规模：**落后上游 13 个提交，本地领先 24 个提交**；差异 **219 个文件，+31,716 / −1,316**，其中 **22 个 fork 独有的数据库迁移**。
 - 真正的合并风险不是文本冲突，而是**两套并行落地的租户/权限层**：上游 #184 + #182 引入 projects / 城市分站 / 四级角色 RBAC / `project_scope_mode` 项目级隔离（`ProjectContextResolver`、`ProjectScopedQueryService`）；fork 引入 `personal_access_tokens.site_id` + `api.tenant` → `ResolveTenant` 中间件（[bootstrap/app.php:98](file:///D:/wwwroot/GEOFlow/bootstrap/app.php#L98)）+ 知识库 K1–K7 隔离。注意 `ResolveCurrentSite` **在共同祖先 `25e42f0` 就已存在**，是双方共用的基线，不是上游新加的对立物。
@@ -50,6 +50,52 @@
 3. **祖先与 patch-id** —— 20 个分支 tip 已是 `origin/main` 的祖先（直接进主干），42 个不是（squash 合并后 tip 永不成为祖先），与判据 2 一致。7 个晚于分叉点的分支已用 patch-id/树比对确认对应关系：`00d0f2c0` ≡ main `8b32e2c`(**#173**)、`7417a744` ≡ `970d42a`(**#170**)、`55927b7d` ≡ `6976eec`(**#176**)、`1f6ede32` 与 `bb8bde2`(**#168**) 树完全一致。
 
 **结论：不需要再“把原版新增的拉下来比对合并”。** 上游所有功能代码只经 `main` 落地，而 `main` 领先我们的 13 个提交已逐条处理完（8 摘 / 5 挂，见 §6 执行结果）；`codex/*` 分支里没有第 14 项。剩下的待定项仍然只是 §6 那 5 个挂起提交（#184/#182/#166/#173/#178）。
+
+### 上游侧唯一一次对外提交：PR #180（已关闭未合并）与遗留分支/工作树（2026-12-10 取证）
+
+**为什么要单独记一节**：本仓改写「提交」条款之前，任何会话听到「提交」都会按旧规则去上游开 PR —— 已经产生过一次真实后果。以后任何会话**不得再向 `yaojingang/GEOFlow` 开 PR、提 issue 或留言**；本节是这件事的唯一事实记录，避免重复取证或误以为“我们还欠上游一个 PR”。
+
+**时间线**（UTC 与北京时间并列，均取自 GitHub API）：
+
+| 时间 | 事件 | 证据 |
+| --- | --- | --- |
+| 2026-11-09 | fork 在自己的 `a081fbb3`（P0/P1/P2 全量交付）里删掉侧栏二维码入口与社群弹窗 | `git log -S'data-dialog-open="qr"' dev-local -- resources/views/components/admin/v3/sidebar.blade.php` |
+| 2026-11-26 00:40 (11-25 16:40Z) | 在链接工作树 `D:/wwwroot/GEOFlow-qr-commit` 的 `codex/remove-admin-qr-entry` 分支上做出提交 `ef60a4d3`，作者署名 `shendff` | `gh api repos/yaojingang/GEOFlow/pulls/180/commits` |
+| 2026-11-26 00:43 (11-25 16:43Z) | **PR #180** 创建：head `syj54p:codex/remove-admin-qr-entry` → base `yaojingang/GEOFlow:main`；1 提交、2 文件、+0/−47 | `gh api repos/yaojingang/GEOFlow/pulls/180` |
+| 2026-12-02 15:32 (07:32Z) | **`yaojingang` 关闭，未合并**（`merged_at = null`），并 @ 了 `syj54p` | `gh api repos/yaojingang/GEOFlow/issues/180/events` |
+
+上游关闭理由原文：「侧栏社区二维码与项目链接属于 GEOFlow 官方默认入口，且受 `AdminUiV3ShellTest` 覆盖，上游暂不移除；如有白标或隐藏需求，建议在自有部署分支中定制。」—— 即**上游明确把这类改动推回给私有分支**，与 §1 的口径一致。
+
+改动内容只有两个 Blade：`resources/views/components/admin/v3/sidebar.blade.php`（−1 行按钮）与 `resources/views/components/admin/v3/dialogs.blade.php`（−46 行弹窗）。
+
+**除此之外，对上游的提交是零**（2026-12-10 逐项核验，命令可复跑）：
+
+| 核验项 | 命令 | 结果 |
+| --- | --- | --- |
+| 我开的 PR | `gh api -X GET search/issues -f q='repo:yaojingang/GEOFlow author:syj54p type:pr'` | **1**（只有 #180） |
+| 我开的 issue | 同上 `type:issue` | **0** |
+| 我写过的评论 | `... -f q='repo:yaojingang/GEOFlow commenter:syj54p'` | **0** |
+| 我写过的 review 行评论 | `gh api 'repos/yaojingang/GEOFlow/pulls/comments?per_page=100'` 过滤 `user.login=="syj54p"` | **0** |
+| 上游 64 个 ref 里有没有我署名的分支 | `git for-each-ref --format='%(authoremail)' refs/remotes/origin` 去重计数 | **0**（64 个的 author email 全是 `kingboke@gmail.com`，即维护者本人的 agent 分支） |
+| 是否有第二个身份 | `author:shendff` 搜索 | GitHub 返回 422「用户不存在」⇒ 只有 `syj54p` 一个账号 |
+
+**当前实际状态**：
+
+- fork 的 `dev-local` 仍然**没有**二维码入口（`data-dialog-open="qr"` 与 `gf-community-dialog` 命中数均为 0），上游 `origin/main` 仍有（命中 1）⇒ 定制没丢，也不需要回流。
+- `ef60a4d3` **不是** `dev-local` 的祖先（`git merge-base --is-ancestor ef60a4d3 dev-local` 返回非 0），它只活在 `codex/remove-admin-qr-entry` 上。
+- 上游那句“受 `AdminUiV3ShellTest` 覆盖”是真的：`git show origin/main:tests/Feature/AdminUiV3ShellTest.php` 的 375–379 行断言 `data-dialog-open="qr"`、`data-gf-modal="qr"`、`admin.ui_v3.qr_title` 等必须存在。**⇒ 将来若走路线 B 全量合并，这个闸门会把二维码按钮和弹窗一起要回来**，届时要么改 fork 侧测试、要么把二维码留在 fork 里，属新的决策点（并入 §9#9 的权威模型讨论面）。
+
+**遗留物清单**（都无危害，但会让下个会话误判“还有未并入的上游工作”，清理属破坏性操作、需单独授权，见 §9#11）：
+
+| 遗留 | 实况 | 判定 |
+| --- | --- | --- |
+| 链接工作树 `D:/wwwroot/GEOFlow-qr-commit` | `git worktree list` 命中，签出 `codex/remove-admin-qr-entry` @ `ef60a4d3`，gitdir 指向主仓 `.git/worktrees/GEOFlow-qr-commit` | 纯 PR 载体，内容已被 fork 侧 `a081fbb3` 覆盖 |
+| 本地分支 `codex/remove-admin-qr-entry` | `ef60a4d3`，跟踪 `myfork/codex/remove-admin-qr-entry` | 同上 |
+| `myfork` 上的 `codex/remove-admin-qr-entry` | `gh api repos/syj54p/GEOFlow/branches` → `ef60a4d3` | PR 源分支，PR 已关闭，GitHub 侧可删 |
+| `myfork` 上的 `main` | `bb8bde27`（上游 #168，是 `origin/main` 的祖先），本地**不跟踪**（无 `refs/remotes/myfork/main`） | 陈旧镜像，无 fork 独有内容 |
+| 本地分支 `main` | `1097c1e6`，`ahead 3 / behind 13`；那 3 个提交（`1097c1e6`/`1e496b93`/`17395ee3`）**已全部是 `dev-local` 的祖先** | 陈旧指针，不是孤儿工作 |
+
+> 顺带纠正本文初版口径：`myfork` 上不是 2 个分支而是 **3 个**（`dev-local` + `codex/remove-admin-qr-entry` + `main`）；`refs/remotes/myfork/dev-local` 的 reflog 有 6 条 `update by push`，说明备份推送由多个并行会话分别执行过，不是单次动作。
 
 ## 3. 二开新增特性（fork 独有，上游没有对应实现）
 
@@ -285,4 +331,5 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 8 | `66d8c70`(#178) 与 `df77389`(#166) | 阻塞 —— 需等爬虫会话提交 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` |
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
 | 10 | `git fetch --unshallow origin` 取回上游完整历史（§2） | **已授权并执行 2026-12-10** ⇒ `origin/main` 443 提交、62 分支全部可比，取证结论是“无第 14 项可跟” |
+| 11 | 清理 PR #180 的遗留：链接工作树 `D:/wwwroot/GEOFlow-qr-commit`、本地与 `myfork` 上的 `codex/remove-admin-qr-entry`（§2 末节） | 待定 —— `git worktree remove` + `git branch -D` + 远端分支删除都属破坏性操作，需明确授权；`ef60a4d3` 不在 `dev-local` 历史里，删掉后只能从 GitHub 侧找回 |
 
