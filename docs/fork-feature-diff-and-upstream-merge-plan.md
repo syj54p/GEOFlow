@@ -6,7 +6,7 @@
 ## 1. 结论速览
 
 - **“合并上游”的方向只有一个：把上游改动拉进这份私有二开线**。维护者已确认**不向原版提 PR、不做功能回流**；`yaojingang/GEOFlow` 是开源上游，只作为修复与新特性的来源。你自己的 `myfork` = `syj54p/GEOFlow` 是 `dev-local` 的备份远端，也不存在“合并 fork”。
-- ⚠️ 与本仓库规则冲突的一条（原文可复核，[docs/agent-config/AGENTS.md:15-28](file:///D:/wwwroot/GEOFlow/docs/agent-config/AGENTS.md#L15-L28)）：「提交」工作流第 3 步写的是“核实目标仓库为 `yaojingang/GEOFlow`，通过聚焦的 `codex/` 功能分支提交并推送”，第 4 步“创建或更新目标为 `main` 的 GitHub PR”，第 5 步“检查通过后……再自动合并”，第 28 行还写明“『提交』的完成目标是通过 PR 将改动合入远端 `main`”。**在该条款改掉之前，任何会话听到「提交」都会去碰原版。**改写规则文件属敏感操作，等你明确授权（见 §9#6）。
+- ✅ 规则冲突已消除（2026-12-10 改写）：`AGENTS.md` 与 `docs/agent-config/AGENTS.md` 原先要求「推 `codex/` 功能分支 → 对上游 `main` 开 PR → 检查通过后合并」，现已改为「只提交到本地 `dev-local`；`origin` 仅只读 fetch 跟版；禁止向 `origin` 推送、禁止在上游开 PR；推送 `myfork` 备份需单独授权」，并写入了 pathspec 提交纪律与并行会话保护。跟版若带回上游对该文件的修改，保留私有版口径。
 - 分叉规模：**落后上游 13 个提交，本地领先 24 个提交**；差异 **219 个文件，+31,716 / −1,316**，其中 **22 个 fork 独有的数据库迁移**。
 - 真正的合并风险不是文本冲突，而是**两套并行落地的租户/权限层**：上游 #184 + #182 引入 projects / 城市分站 / 四级角色 RBAC / `project_scope_mode` 项目级隔离（`ProjectContextResolver`、`ProjectScopedQueryService`）；fork 引入 `personal_access_tokens.site_id` + `api.tenant` → `ResolveTenant` 中间件（[bootstrap/app.php:98](file:///D:/wwwroot/GEOFlow/bootstrap/app.php#L98)）+ 知识库 K1–K7 隔离。注意 `ResolveCurrentSite` **在共同祖先 `25e42f0` 就已存在**，是双方共用的基线，不是上游新加的对立物。
 - 冲突面可控：**双方都改过的文件只有 31 个**（fork 改 219，上游改 350），其余是可自动合入的新增文件。逐个提交的重叠度差异很大：#184 撞 22 个文件，而 #170/#165/#175/#176 **各撞 0 个**（见 §6 路线 A）。
@@ -109,9 +109,36 @@ done | sort -n
 
 > 路线 A 的实测重叠度（`§5` 的命令可复算，格式「撞 fork 侧文件数 / 该提交改动文件数」）：`970d42a` **0**/10、`afdbac9` **0**/12、`173ef26` **0**/7、`6976eec` **0**/7、`bb8bde2` 1/14（仅 `composer.lock`）、`dc98f24` 1/15（仅 `composer.lock`）、`4bac61b` 2/11（仅 `.env.example`、`.env.prod.example`）、`66d8c70` 3/44、`147f932` 4/11、`df77389` 3/17、`8b32e2c` 8/50、`c6be545` 2/27、`29a6c82` **22/200**。
 >
-> `c6be545`(#182) 是路线 A 的**例外，不能单独摘**：它把 `Admin::canUseApiTokens()` 改成 `$this->adminRole()->supportsApiTokens() && ! $this->usesAssignedProjectScope()`，而 `usesAssignedProjectScope()` 是 #184 引入、fork 侧根本不存在的方法（`git grep -c usesAssignedProjectScope dev-local -- app` 为空）。单独 cherry-pick 会让每次 `canUseApiTokens()` 调用抛 `Call to undefined method`，直接打断 API 令牌路径。若只要安全收益，就照 fork 自己的 `85d5745` 思路补归属校验，把 #182 整条留给路线 B。`df77389`(#166 出站代理) 也不算“零冲突”：撞 `.env.example`、`app/Providers/AppServiceProvider.php`、`config/geoflow.php` 三处（后两个在 §5 的硬冲突档），且它还会顺手改 `docs/agent-config/AGENTS.md` —— 摘之前先决定 §9#6 的规则改写。
+> `c6be545`(#182) 是路线 A 的**例外，不能单独摘**：它把 `Admin::canUseApiTokens()` 改成 `$this->adminRole()->supportsApiTokens() && ! $this->usesAssignedProjectScope()`，而 `usesAssignedProjectScope()` 是 #184 引入、fork 侧根本不存在的方法（`git grep -c usesAssignedProjectScope dev-local -- app` 为空）。单独 cherry-pick 会让每次 `canUseApiTokens()` 调用抛 `Call to undefined method`，直接打断 API 令牌路径。若只要安全收益，就照 fork 自己的 `85d5745` 思路补归属校验，把 #182 整条留给路线 B。`df77389`(#166 出站代理) 也不算“零冲突”：撞 `.env.example`、`app/Providers/AppServiceProvider.php`、`config/geoflow.php` 三处（后两个在 §5 的硬冲突档），且它还会顺手改 `docs/agent-config/AGENTS.md` —— 摘时必须按新「提交」条款第 5 条保留该文件的私有版口径，别让上游把「对 `main` 开 PR 并合并」的流程带回来。
 >
 > 每摘一个提交都要跑 §6 Step 0 的闸门；`composer.lock` 相关的 #168/#169 需要在干净树重跑 `composer update` 目标包，别手改锁文件。
+
+### 路线 A 执行结果（2026-12-10，落在 `dev-local`）
+
+已摘 8 个提交（全部带 `-x` 上游引用）：
+
+| 本地提交 | 上游 | 内容 | 冲突处理 |
+| --- | --- | --- | --- |
+| `e3cf30a` | `bb8bde2` (#168) | 分类年度筛选、托管主题访问、依赖安全更新 | 无冲突（`composer.lock` 自动三方合并） |
+| `de4965a` | `147f932` (#167) | 关键词采集成功标记与重采样 | 无冲突 |
+| `3ea2faa` | `173ef26` (#175) | 正文请求超时 600 秒 | 无冲突 |
+| `653c668` | `6976eec` (#176) | GLM Preview 思考预算与安全诊断 | 无冲突 |
+| `bdbd590` | `afdbac9` (#165) | 火山引擎官方多模态 embedding 契约 | 无冲突 |
+| `abd4c69` | `dc98f24` (#169) | 3.x 模板兼容 + 安全补丁 | 无冲突 |
+| `b3d3f60` | `970d42a` (#170) | 3.2.1 README（6 语种）、`version.json`、发布元数据测试 | 中英文 CHANGELOG 冲突：先保留 fork 版，随后**把上游 v3.2.1 小节并回**（否则 `SecurityReleaseMetadataTest` 要求的 `## 2026-11-08 / ### v3.2.1` 缺失） |
+| `c7d17d7` | `4bac61b` (#171) | 3.2.1 生产安装与升级说明、Updater 0.5.0 | CHANGELOG 冲突按上游取 `## 2026-11-10`（同提交的测试与 `version.json` 已把发布日改为 11-10，取 fork 侧会红） |
+
+未摘的 5 个上游提交与原因：
+
+| 上游 | 原因 |
+| --- | --- |
+| `29a6c82` (#184) | 路线 A 明确排除：projects / 城市分站 / 四级 RBAC，撞 fork 侧 22 个文件 |
+| `c6be545` (#182) | 见上方“例外”说明，单独摘会让 `canUseApiTokens()` 调用未定义方法 |
+| `df77389` (#166) | 需要 `config/geoflow.php` 与 `AppServiceProvider.php`，**当前被并行会话占用（未提交）**；且会改 `docs/agent-config/AGENTS.md` |
+| `8b32e2c` (#173) | 冲突含 `app/Services/Admin/AdminWelcomeModalService.php` 等 **fork 已删除的模块**，并把上游 2 个 AdminWelcome 测试作为新文件带回 ⇒ 会测一个不存在的模块。等 §9#5 决策（恢复模块 vs 删除测试），且删除文件属红线需单独授权 |
+| `66d8c70` (#178) | 需要 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`docker-compose.yml` —— 前三个在并行会话的未提交改动里，cherry-pick 会覆盖他人的在制工作，**挂起等对方提交** |
+
+闸门复跑（先 `artisan config:clear && route:clear`，原因见 §7#9）：`AdminUiV3RouteRegistryTest` OK 11/2046；`AdminLocaleSwitchTest` OK 4/60；`ReleaseVersionMappingTest` OK 5/15（仅在覆盖 `.env` 的陈旧 URL 后，见 §7#10）；`VolcengineMultimodalEmbeddingRouteTest`+`WorkerExecutionServiceMaxTokensTest`+`AdminAiModelsPageTest`+`AdminAiVisibilityAnalyticsTest`+`CategoryYearFilterTest`+`KnowledgeChunkEmbeddingSyncTest`+`ArticlePermalinkRoutingTest` 合计 178/960 断言，仅 1 例失败且属并行会话未提交的 llms.txt 改写（`SiteDiscoveryController::llms()` 被改成 `'# '.$resolvedSiteName` 并新增 `## Site`/`## About / Canonical Entity`），与跟版无关。主题包相关测试仍撞 §7#3 的 Windows 路径守卫。
 
 ### Step 0 · 先把 fork 自己的闸门跑绿（不带上游改动）
 
@@ -187,7 +214,9 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 5 | **`public/info.php` 是 `<?php phpinfo();` 且已入库** | `git ls-files` 命中，文件由 fork 新增 | 生产可达即泄露 PHP 版本/路径/环境变量。**建议删除并加部署检查**；删除文件属破坏性操作，等你确认后执行 |
 | 6 | 根目录遗留调试脚本 | `test-skill-integration.php`（已入库，用法写在文件头注释） | 建议移入 `tests/` 或删除（同上，需确认） |
 | 7 | 新模块视图基本是硬编码中文 | 例：`resources/views/admin/geo-verification-reports/show.blade.php:12` “GEO 验证报告详情”、`:53` “报告摘要”、`:133` “优化建议”、`:157` “完整报告”、`:174` “元数据”；`app/Services/GeoFlow/GeoVerificationReport/GeoVerificationReportService.php:456` 报告 HTML 内 “GEO 验证报告”、`:441` 评分等级 “优秀/良好/及格/需改进” | 与上游 7 语种约定不一致。合并后统一补 `lang/*/…`；本次只补了**导航与页面标题**的 i18n（见 §8） |
-| 8 | 版本落后且标签语义混乱 | fork `version.json` = 3.2.0-beta.2，上游 = 3.2.1；本地 `v3.2.1` 标签指向上游提交 `4bac61b` | 跟版后给 fork 自己的发布打独立标签（如 `v3.2.1-geo.1`），别复用上游标签名 |
+| 8 | 版本落后且标签语义混乱 | fork `version.json` = 3.2.0-beta.2，上游 = 3.2.1；本地 `v3.2.1` 标签指向上游提交 `4bac61b` | **已随路线 A 解决版本 half**：摘 `970d42a`/`4bac61b` 后 `version.json` = `3.2.1`、`release_date` = `2026-11-10`。标签仍混乱：本地 `v3.2.1` 指向上游提交，跟版后给 fork 自己的发布打独立标签（如 `v3.2.1-geo.1`），别复用上游标签名 |
+| 9 | **`bootstrap/cache/config.php` 会让所有 `RefreshDatabase` 测试假性报错** | 为本地站点预览跑过 `artisan config:cache` 后，缓存里写死 `'env' => 'production'`；`Tests\TestCase` 虽然把 `APP_ENV` 设成 `testing`，但缓存配置优先级更高 ⇒ `migrate:fresh` 认为是生产库、弹交互确认 ⇒ `Mockery\Exception\BadMethodCallException: Received Mockery_1_Illuminate_Console_OutputStyle::askQuestion()`，一次跑 6 个文件就是 160 errors / 45 assertions | **跑 Feature 测试前先 `php artisan config:clear && php artisan route:clear`**（route 缓存同样会让路由闸门测的是旧路由表）。验证过：清缓存后 `AdminLocaleSwitchTest` 从 4 errors 变 OK 4/60。不要把 config 缓存留在仓库里 |
+| 10 | 本机 `.env` 的更新元数据 URL 陈旧，导致 2 例单元测试红 | `.env:213` 仍是 `https://raw.githubusercontent.com/yaojingang/GEOFlow/main/version.json`，而路线 A 摘进来的 `.env.example:210` / `.env.prod.example:189` 已改为 `https://github.com/yaojingang/GEOFlow/releases/latest/download/version.json`；`tests/Unit/ReleaseVersionMappingTest.php:52` 断言两者一致 ⇒ 2 failures | 把 `.env:213` 同步成 releases/latest。属 `.env` 改动（红线），**等授权**；已用环境变量覆盖法验证：`GEOFLOW_UPDATE_METADATA_URL=…releases/latest… phpunit tests/Unit/ReleaseVersionMappingTest.php` → OK 5 tests / 15 assertions，证明不是代码回归 |
 
 ## 8. 本次交付：四个模块的侧栏入口
 
@@ -213,13 +242,19 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 - `vendor/bin/pint --test`（`app/Support/AdminUiRegistry.php`、`lang/`、两个测试文件、两个 blade）→ **PASS**。
 - 上述验证用的临时探针测试文件已删除，未留在仓库里。
 
-**没做（等你定）**：§7 的 8 项存量问题、页脚取舍、`public/info.php` 删除、新模块视图的完整 i18n 重写、以及任何提交/推送 —— 按项目规则，`提交` 需要你的明确指令；且已确认**不向原版推送**。
+**已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个跟版提交）。**未向任何远端推送。**
+
+**没做（等你定）**：§7 的 10 项存量问题、页脚取舍、`public/info.php` 删除、新模块视图的完整 i18n 重写（见 §9）。
 
 ## 9. 待你拍板
 
-1. 跟版路线选 §6 的 A / B / C 哪一个。**默认按 A 执行**（只摘 4 个零冲突提交 + #168/#169/#171/#178/#167，不碰 #182/#184），你点头我就开分支逐个摘并跑闸门。
+已定并已执行：**路线 A**（§6 执行结果）与 **AGENTS「提交」条款改写**（`AGENTS.md` + `docs/agent-config/AGENTS.md` 已改为“只提交到本地 `dev-local`，禁止向 `origin` 推送/开 PR”，推送 `myfork` 需单独授权）。
+
+1. 是否授权把本机 `.env:213` 的 `GEOFLOW_UPDATE_METADATA_URL` 同步成 `releases/latest`（§7#10，2 例单元测试红）。
 2. 页脚：恢复上游 6 个外链，还是保留精简版并改测试（§7#1）。
 3. 是否授权删除 `public/info.php` 与根目录 `test-skill-integration.php`（§7#5、#6）。
 4. 本机是否启用 `pdo_sqlite`/`sqlite3` 扩展（属 `php.ini` 改动，§7#4）。
-5. 租户/权限权威模型（§6 Step 2）—— 只有选路线 B 才需要现在定；选 A 可以先不定。
-6. 是否授权改写 `docs/agent-config/AGENTS.md` 的「提交」条款：把「对上游 `main` 开 PR 并合并」改成「只提交到私有分支 / `myfork`」。**不改的话，下次你说「提交」，我仍会按原规则去碰原版。**（注意上游 #166 `df77389` 自己也改了这个文件，跟版时会带回上游版本。）
+5. AdminWelcome 取舍（§5 第 4 档）：决定后才能摘 `8b32e2c`(#173) —— 恢复模块，还是连上游带进来的 AdminWelcome 测试一起删（删除需单独授权）。
+6. `66d8c70`(#178) 与 `df77389`(#166) 需要等爬虫会话把 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` 提交后再摘。
+7. 是否授权推送 `dev-local` 到 `myfork` 备份（本次只做了本地提交，未推送）。
+8. 租户/权限权威模型（§6 Step 2）—— 只有走路线 B 才需要现在定；当前未定。
