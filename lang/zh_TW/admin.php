@@ -108,6 +108,12 @@ return [
         'activity_logs' => '操作日誌',
         'api_tokens' => 'API Tokens',
         'link_pool' => '內鏈投放',
+        'group_geo' => 'GEO 診斷',
+        'geo_diagnosis' => '診斷概覽',
+        'geo_inflow' => 'GEO 閉環',
+        'content_templates' => '內容模板',
+        'geo_knowledge' => 'GEO 知識庫',
+        'geo_verification' => 'GEO 驗證',
     ],
     'ui_v3' => [
         'skip_to_content' => '跳到主要內容',

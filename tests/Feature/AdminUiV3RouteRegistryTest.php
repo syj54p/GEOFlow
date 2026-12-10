@@ -47,6 +47,43 @@ class AdminUiV3RouteRegistryTest extends TestCase
         }
     }
 
+    public function test_fork_geo_modules_expose_sidebar_entries_for_every_role(): void
+    {
+        $registry = app(AdminUiRegistry::class);
+        $expected = [
+            'content_templates' => 'admin.content-templates.index',
+            'geo_knowledge' => 'admin.geo-knowledge.index',
+            'geo_verification' => 'admin.geo-verification-reports.index',
+        ];
+
+        foreach (['super_admin', 'admin'] as $role) {
+            $items = collect($registry->navigation(new Admin(['role' => $role])))
+                ->flatMap(fn (array $group): array => $group['items']);
+
+            foreach ($expected as $key => $routeName) {
+                $item = $items->firstWhere('key', $key);
+
+                $this->assertIsArray($item, $role.': '.$key);
+                $this->assertSame($routeName, $item['route'], $role.': '.$key);
+                $this->assertNotSame('', $item['label'], $role.': '.$key);
+                $this->assertNotSame('', $item['icon'], $role.': '.$key);
+            }
+        }
+
+        foreach (array_keys($expected) as $key) {
+            App::setLocale('en');
+            $label = collect($registry->navigation(new Admin(['role' => 'admin'])))
+                ->flatMap(fn (array $group): array => $group['items'])
+                ->firstWhere('key', $key)['label'];
+
+            $this->assertFalse(str_starts_with($label, 'admin.nav.'), $key);
+        }
+
+        foreach (['admin.citation-verifications.index', 'admin.citation-verifications.show'] as $routeName) {
+            $this->assertSame('geo_verification', $registry->activeKey($routeName), $routeName);
+        }
+    }
+
     public function test_ai_configurator_uses_the_network_module_icon(): void
     {
         $registry = app(AdminUiRegistry::class);
@@ -144,7 +181,7 @@ class AdminUiV3RouteRegistryTest extends TestCase
                 && $registry->routeClassification($name) === 'shell')
             ->values();
 
-        $this->assertCount(131, $shellRouteNames);
+        $this->assertCount(149, $shellRouteNames);
         $this->assertEqualsCanonicalizing([
             'admin.topics.index', 'admin.topics.create', 'admin.topics.articles', 'admin.topics.settings',
             'admin.topics.batches.create', 'admin.topics.batches.show', 'admin.topics.runs.show',
@@ -188,7 +225,7 @@ class AdminUiV3RouteRegistryTest extends TestCase
             ->unique()
             ->values();
 
-        $this->assertCount(134, $routeNames);
+        $this->assertCount(152, $routeNames);
 
         foreach (array_keys(AdminWeb::supportedLocales()) as $locale) {
             App::setLocale($locale);

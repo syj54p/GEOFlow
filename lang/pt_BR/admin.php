@@ -104,6 +104,12 @@ return array_replace_recursive($base, [
         'analytics' => 'Análise de Dados',
         'distribution' => 'Distribuição',
         'link_pool' => 'Campanhas de Links Internos',
+        'group_geo' => 'Diagnóstico GEO',
+        'geo_diagnosis' => 'Visão geral do diagnóstico',
+        'geo_inflow' => 'Ciclo GEO fechado',
+        'content_templates' => 'Modelos de conteúdo',
+        'geo_knowledge' => 'Base de conhecimento GEO',
+        'geo_verification' => 'Verificação GEO',
     ],
     'ui_v3' => [
         'skip_to_content' => 'Ir para o conteúdo principal',

@@ -104,6 +104,12 @@ return array_replace_recursive($base, [
         'admin_management' => 'ユーザー管理',
         'activity_logs' => '操作ログ',
         'link_pool' => '内部リンク配信',
+        'group_geo' => 'GEO 診断',
+        'geo_diagnosis' => '診断サマリー',
+        'geo_inflow' => 'GEO 閉ループ',
+        'content_templates' => 'コンテンツテンプレート',
+        'geo_knowledge' => 'GEO ナレッジベース',
+        'geo_verification' => 'GEO 検証',
     ],
     'ai_models' => [
         'section_my_models' => '自分の AI 設定',

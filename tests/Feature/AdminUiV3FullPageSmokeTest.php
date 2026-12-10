@@ -12,8 +12,12 @@ use App\Models\ArticleAiQualityCheck;
 use App\Models\ArticleDistribution;
 use App\Models\Author;
 use App\Models\Category;
+use App\Models\CitationVerification;
+use App\Models\ContentTemplate;
 use App\Models\DistributionChannel;
 use App\Models\EnterpriseKnowledgeProject;
+use App\Models\GeoKnowledge;
+use App\Models\GeoVerificationReport;
 use App\Models\ImageLibrary;
 use App\Models\KeywordLibrary;
 use App\Models\KnowledgeBase;
@@ -94,7 +98,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             ->sortBy(fn (LaravelRoute $route): string => (string) $route->getName())
             ->values();
 
-        $this->assertCount(131, $shellRoutes);
+        $this->assertCount(149, $shellRoutes);
 
         foreach ($shellRoutes as $route) {
             $routeName = (string) $route->getName();
@@ -164,7 +168,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
         $this->assertCount(4, $routesByClassification->get('special', collect()));
         $this->assertCount(3, $routesByClassification->get('redirect', collect()));
         $this->assertCount(10, $routesByClassification->get('download', collect()));
-        $this->assertCount(21, $routesByClassification->get('endpoint', collect()));
+        $this->assertCount(43, $routesByClassification->get('endpoint', collect()));
 
         $this->get(route('admin.login'))
             ->assertOk()
@@ -459,7 +463,52 @@ class AdminUiV3FullPageSmokeTest extends TestCase
         $batch = TopicImportBatch::query()->create(['request_key' => (string) Str::uuid(), 'owner_admin_id' => $admin->id, 'site_key' => 'primary', 'settings' => ['mode' => 'draft', 'after' => 'draft_only'], 'rows' => [], 'status' => 'completed']);
         $topicRun = TopicBuildRun::query()->create(['request_key' => (string) Str::uuid(), 'site_key' => 'primary', 'topic_id' => $topic->id, 'owner_admin_id' => $admin->id, 'identity' => [], 'input' => [], 'status' => 'completed', 'phase' => 'finished', 'result' => [], 'finished_at' => now()]);
 
+        $contentTemplate = ContentTemplate::query()->create([
+            'name' => 'UI V3 审查内容模板', 'type' => 'product_review', 'description' => 'Review fixture template',
+            'icon' => 'layout-template', 'structure' => [['section' => '概述', 'required' => true, 'min_words' => 100]],
+            'geo_optimization_rules' => ['data_density' => 'high'], 'quality_criteria' => ['min_words' => 1200],
+            'prompt_template' => '围绕 {{keyword}} 撰写 {{title}}', 'prompt_variables' => [['name' => 'keyword']],
+            'is_system' => false, 'is_active' => true, 'sort_order' => 10, 'created_by' => $admin->id,
+        ]);
+        $geoKnowledge = GeoKnowledge::query()->create([
+            'title' => 'UI V3 审查知识条目', 'content' => 'GEO 内容需要可验证的引用来源。', 'category' => 'geo_rule',
+            'tags' => 'GEO,引用', 'source_type' => 'manual', 'confidence' => 90, 'related_keywords' => 'GEO', 'is_active' => true,
+        ]);
+        $citationVerification = CitationVerification::query()->create([
+            'article_id' => $article->id, 'citation_url' => 'https://example.com/review-reference', 'citation_title' => 'Review reference',
+            'citation_context' => '示例段落中的引用。', 'citation_type' => 'web', 'verification_status' => 'completed',
+            'verification_result' => 'accurate', 'verification_score' => 92, 'verification_feedback' => '来源与结论一致。', 'verified_at' => now(),
+        ]);
+        $geoVerificationReport = GeoVerificationReport::query()->create([
+            'article_id' => $article->id, 'status' => 'completed', 'generated_at' => now(), 'total_citations' => 1,
+            'accurate_citations' => 1, 'average_citation_score' => 92, 'content_quality_score' => 88, 'geo_optimization_score' => 85,
+            'overall_score' => 87, 'summary' => 'Review fixture summary', 'citation_analysis' => ['total' => 1],
+            'quality_analysis' => ['word_count' => 1500], 'recommendations' => [[
+                'priority' => 'medium', 'category' => 'citation', 'title' => '补充权威来源', 'description' => 'Review fixture recommendation',
+            ]],
+            'report_html' => '<div class="geo-verification-report"><h2>UI V3 审查报告</h2><p>Review fixture body.</p></div>',
+            'report_version' => '1.0',
+        ]);
+
         return [
+            'admin.content-templates.edit' => ['templateId' => $contentTemplate->id],
+            'admin.content-templates.show' => ['templateId' => $contentTemplate->id],
+            'admin.content-templates.apply' => ['templateId' => $contentTemplate->id],
+            'admin.citation-verifications.index' => ['articleId' => $article->id],
+            'admin.citation-verifications.show' => ['verificationId' => $citationVerification->id],
+            'admin.citation-verifications.stats' => ['articleId' => $article->id],
+            'admin.geo-verification-reports.show' => ['reportId' => $geoVerificationReport->id],
+            'admin.geo-verification-reports.export' => ['reportId' => $geoVerificationReport->id],
+            'admin.geo-knowledge.edit' => ['knowledgeId' => $geoKnowledge->id],
+            'admin.geo-knowledge.show' => ['knowledgeId' => $geoKnowledge->id],
+            'admin.content-factory.task.distribution' => ['taskId' => $task->id],
+            'admin.content-factory.article.progress' => ['articleId' => $article->id],
+            'admin.geo-inflow.article.evaluate' => ['articleId' => $article->id],
+            'admin.geo-inflow.task.evaluate' => ['taskId' => $task->id],
+            'admin.article-diagnosis.latest' => ['articleId' => $article->id],
+            'admin.article-diagnosis.history' => ['articleId' => $article->id],
+            'admin.keyword-libraries.expand.preview' => ['libraryId' => $keywordLibrary->id],
+
             'admin.link-pool.theme-adaptations.show' => ['adaptationId' => $adaptation->id],
             'admin.link-pool.campaigns.edit' => ['campaignId' => $linkCampaignId],
             'admin.ai-workspace.conversations.show' => ['conversation' => $aiConversation->id],

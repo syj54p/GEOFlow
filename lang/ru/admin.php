@@ -104,6 +104,12 @@ return array_replace_recursive($base, [
         'admin_management' => 'Управление пользователями',
         'activity_logs' => 'Журнал действий',
         'link_pool' => 'Кампании внутренних ссылок',
+        'group_geo' => 'Диагностика GEO',
+        'geo_diagnosis' => 'Обзор диагностики',
+        'geo_inflow' => 'Замкнутый цикл GEO',
+        'content_templates' => 'Шаблоны контента',
+        'geo_knowledge' => 'База знаний GEO',
+        'geo_verification' => 'Верификация GEO',
     ],
     'ai_models' => [
         'section_my_models' => 'Моя конфигурация ИИ',

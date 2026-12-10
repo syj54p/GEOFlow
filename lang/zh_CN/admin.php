@@ -111,6 +111,9 @@ return [
         'geo_diagnosis' => '诊断概览',
         'geo_inflow' => 'GEO 闭环',
         'group_geo' => 'GEO 诊断',
+        'content_templates' => '内容模板',
+        'geo_knowledge' => 'GEO 知识库',
+        'geo_verification' => 'GEO 验证',
     ],
     'ui_v3' => [
         'skip_to_content' => '跳到主要内容',

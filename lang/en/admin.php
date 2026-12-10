@@ -108,6 +108,12 @@ return [
         'activity_logs' => 'Activity Logs',
         'api_tokens' => 'API Tokens',
         'link_pool' => 'Internal Link Campaigns',
+        'group_geo' => 'GEO Diagnostics',
+        'geo_diagnosis' => 'Diagnosis Overview',
+        'geo_inflow' => 'GEO Closed Loop',
+        'content_templates' => 'Content Templates',
+        'geo_knowledge' => 'GEO Knowledge',
+        'geo_verification' => 'GEO Verification',
     ],
     'ui_v3' => [
         'skip_to_content' => 'Skip to main content',
