@@ -49,7 +49,7 @@
 2. **新增文件存在性（决定性判据）** —— 把 62 个分支相对各自主干 merge-base **新增的每个文件**逐个在 `origin/main` 里核对，**缺失总数 = 0**，即上游没有任何绕过 `main` 落地的文件。注意取证命令必须用 `git ls-tree --name-only origin/main -- "$path"`；`git cat-file -e origin/main:"$path"` 会被 MSYS 把 `:` 与 `/` 改写成反斜杠路径，从而**批量假报缺失**（本文初版就是这样误判出“7 个 CLI workflow 未并入”，实际 `origin/main` 与 fork 的 `ca125601 (#145)` 都有）。
 3. **祖先与 patch-id** —— 20 个分支 tip 已是 `origin/main` 的祖先（直接进主干），42 个不是（squash 合并后 tip 永不成为祖先），与判据 2 一致。7 个晚于分叉点的分支已用 patch-id/树比对确认对应关系：`00d0f2c0` ≡ main `8b32e2c`(**#173**)、`7417a744` ≡ `970d42a`(**#170**)、`55927b7d` ≡ `6976eec`(**#176**)、`1f6ede32` 与 `bb8bde2`(**#168**) 树完全一致。
 
-**结论：不需要再“把原版新增的拉下来比对合并”。** 上游所有功能代码只经 `main` 落地，而 `main` 领先我们的 13 个提交已逐条处理完（8 摘 / 5 挂，见 §6 执行结果）；`codex/*` 分支里没有第 14 项。剩下的待定项仍然只是 §6 那 5 个挂起提交（#184/#182/#166/#173/#178）。
+**结论：不需要再“把原版新增的拉下来比对合并”。** 上游所有功能代码只经 `main` 落地，而 `main` 领先我们的 13 个提交已逐条处理完（9 摘 —— 含 1 笔部分摘取 —— / 4 挂，见 §6 执行结果）；`codex/*` 分支里没有第 14 项。剩下的待定项仍然只是 §6 那 4 个挂起提交（#184/#182/#166/#178），且它们挂起的原因全是「撞并行会话的未提交文件」或「需要 DDL 授权」，不是没有价值。
 
 ### 上游侧唯一一次对外提交：PR #180（已关闭未合并）与遗留分支/工作树（2026-12-10 取证）
 
@@ -162,7 +162,7 @@ done | sort -n
 | **硬冲突（同文件同函数）** | `app/Support/AdminUiRegistry.php`（上游加 projects/city-subsites，fork 加 geo/content_templates，且 fork 版还落后本次改动）；`routes/web.php`；`bootstrap/app.php`（中间件注册顺序）；`app/Models/Admin.php`（角色/权限方法）；`app/Models/Article.php`；`config/geoflow.php`；`composer.json`/`composer.lock` | 逐块人工裁决，保留双方新增，别用 `--ours/--theirs` 整文件覆盖 |
 | **语义冲突（两套模型做同一件事）** | 上游 `project_scope_mode` + `ProjectContextResolver` / `ProjectScopedQueryService`（`c6be545`）vs fork `api.tenant` → `ResolveTenant` + `personal_access_tokens.site_id`；上游四级 RBAC（`app/Models/Admin.php`）vs fork 的 `canManageProtectedWorkflows()` 二分；上游 projects 隔离 vs fork 知识库 K1–K7。共用基线 `ResolveCurrentSite` 不算冲突项 | 只有走 §6 路线 B 才需要先定权威模型；路线 A 逐文件摘修复可绕开 |
 | **可自动合并（新增为主）** | `lang/{en,pt_BR,zh_CN,zh_TW}/admin.php`、`resources/views/admin/layouts/app.blade.php`、`resources/views/components/admin/v3/{sidebar,dialogs}.blade.php`、`resources/views/admin/articles/{index,form}.blade.php`、`resources/views/admin/analytics/_navigation.blade.php`、`resources/css/app.css`、`tests/Feature/AdminUiV3ShellTest.php`、`tests/Unit/AdminWelcomeIntroCopyTest.php`、`.env.example`、`.env.prod.example`、`routes/console.php`、`app/Services/GeoFlow/TaskLifecycleService.php`、`app/Providers/AppServiceProvider.php`、`app/Http/Controllers/Admin/{Article,ArticleAiOptimization}Controller.php` | 常规三方合并，合并后跑闸门 |
-| **fork 删除、上游仍在用** | `app/Services/Admin/AdminWelcomeModalService.php`、`app/Support/AdminWelcome/{intro_copy,update_welcome_copy}.php`、`tests/Unit/AdminWelcomeIntroCopyTest.php`（`a081fbb` 移除了 AdminWelcome 弹窗模块，路径都在 `app/Services/Admin/` 下，不是 `app/Services/AdminWelcome/`）。上游另外还新增了 `tests/Feature/AdminWelcomeModalTest.php`、`tests/Unit/AdminWelcomeUpdateCopyTest.php`，fork 侧从未有过，合并时会一起带进来 | 要么恢复模块，要么把上游这几个 AdminWelcome 测试一并删除，二选一并写进提交说明 |
+| **fork 删除、上游仍在用** | `app/Services/Admin/AdminWelcomeModalService.php`、`app/Support/AdminWelcome/{intro_copy,update_welcome_copy}.php`、`tests/Unit/AdminWelcomeIntroCopyTest.php`（`a081fbb` 移除了 AdminWelcome 弹窗模块，路径都在 `app/Services/Admin/` 下，不是 `app/Services/AdminWelcome/`）。上游另外还新增了 `tests/Feature/AdminWelcomeModalTest.php`、`tests/Unit/AdminWelcomeUpdateCopyTest.php`，fork 侧从未有过，合并时会一起带进来 | **已定并执行（2026-12-10，`7d0717bc`）**：摘 #173 时选择「不恢复模块、也不带上这 3 个测试」，用 `git cherry-pick -n` + `git rm -f` 把上述 6 个文件全部挡在提交外，因此**无需删除任何 fork 已跟踪文件**（红线不触发）。路线 B 全量合并时同一口径复用 |
 
 ## 6. 跟版策略建议（方向：只把上游拉进 fork，不回流）
 
@@ -184,7 +184,7 @@ done | sort -n
 
 ### 路线 A 执行结果（2026-12-10，落在 `dev-local`）
 
-已摘 8 个提交（全部带 `-x` 上游引用）：
+已摘 8 个全量提交 + 1 个部分摘取（`7d0717bc`，见表格末行）。2026-12-10 逐笔核验 `git show -s --format=%B <c> | grep -c 'cherry picked from'`：`e3cf30a`/`de4965a`/`3ea2faa`/`653c668`/`bdbd590`/`abd4c69`/`c7d17d7` 各 1 条 trailer；**`b3d3f60` 与 `7d0717bc` 是 0**，只能靠提交说明里的上游 SHA 追溯：
 
 | 本地提交 | 上游 | 内容 | 冲突处理 |
 | --- | --- | --- | --- |
@@ -196,18 +196,20 @@ done | sort -n
 | `abd4c69` | `dc98f24` (#169) | 3.x 模板兼容 + 安全补丁 | 无冲突 |
 | `b3d3f60` | `970d42a` (#170) | 3.2.1 README（6 语种）、`version.json`、发布元数据测试 | 中英文 CHANGELOG 冲突：先保留 fork 版，随后**把上游 v3.2.1 小节并回**（否则 `SecurityReleaseMetadataTest` 要求的 `## 2026-11-08 / ### v3.2.1` 缺失） |
 | `c7d17d7` | `4bac61b` (#171) | 3.2.1 生产安装与升级说明、Updater 0.5.0 | CHANGELOG 冲突按上游取 `## 2026-11-10`（同提交的测试与 `version.json` 已把发布日改为 11-10，取 fork 侧会红） |
+| `7d0717bc` | `8b32e2c` (#173) | **部分摘取**：后台控件共享箭头层 `public/assets/css/admin-controls.css`（+130，`--gf-control-chevron`）、间距预览页 `public/previews/geoflow-dropdown-spacing.html`（+298）、30 余个后台 Blade/JS 的 `gf-disclosure` 与 `select` 箭头改造，连同上游两条闸门 `tests/JavaScript/admin-controls.test.js`、`AdminLeadFormsTest`/`AdminLoginPageTest`/`AdminUiV3ShellTest` 的断言更新，以及 `docs/CHANGELOG.md`/`CHANGELOG_en.md` 条目。43 文件 +632/−94 | 需挡掉的 6 个文件全部是 **fork 已按品牌删除的 AdminWelcome 模块**（`app/Services/Admin/AdminWelcomeModalService.php`、`app/Support/AdminWelcome/{intro_copy,update_welcome_copy}.php`、`tests/{Unit/AdminWelcomeIntroCopyTest,Feature/AdminWelcomeModalTest,Unit/AdminWelcomeUpdateCopyTest}.php`）⇒ `git rm -f` 不引入，**不恢复模块**；`docs/agent-config/AGENTS.md` 用 `git checkout HEAD --` 保留私有口径；另需分叉适配：fork 独有的 GEO 改写模式下拉（`resources/views/admin/articles/form.blade.php:1270`）自带一层 `absolute` chevron，与共享箭头重复，删掉该 `<i>` 后 `admin-controls.test.js` 的「只保留一个共享箭头」断言才成立 |
 
-未摘的 5 个上游提交与原因：
+未摘的 4 个上游提交与原因：
 
 | 上游 | 原因 |
 | --- | --- |
 | `29a6c82` (#184) | 路线 A 明确排除：projects / 城市分站 / 四级 RBAC，撞 fork 侧 22 个文件 |
 | `c6be545` (#182) | 见上方“例外”说明，单独摘会让 `canUseApiTokens()` 调用未定义方法 |
 | `df77389` (#166) | 需要 `config/geoflow.php` 与 `AppServiceProvider.php`，**当前被并行会话占用（未提交）**；且会改 `docs/agent-config/AGENTS.md` |
-| `8b32e2c` (#173) | 冲突含 `app/Services/Admin/AdminWelcomeModalService.php` 等 **fork 已删除的模块**，并把上游 2 个 AdminWelcome 测试作为新文件带回 ⇒ 会测一个不存在的模块。等 §9#7 决策（恢复模块 vs 删除测试），且删除文件属红线需单独授权 |
 | `66d8c70` (#178) | 需要 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`docker-compose.yml` —— 前三个在并行会话的未提交改动里，cherry-pick 会覆盖他人的在制工作，**挂起等对方提交** |
 
 闸门复跑（先 `artisan config:clear && route:clear`，原因见 §7#9）：`AdminUiV3RouteRegistryTest` OK 11/2046；`AdminLocaleSwitchTest` OK 4/60；`ReleaseVersionMappingTest` OK 5/15（当时需覆盖 `.env` 的陈旧 URL；该 URL 已于同日修正，现在与 `SecurityReleaseMetadataTest` 一起 **OK 9/123** 无需覆盖，见 §7#10）；`VolcengineMultimodalEmbeddingRouteTest`+`WorkerExecutionServiceMaxTokensTest`+`AdminAiModelsPageTest`+`AdminAiVisibilityAnalyticsTest`+`CategoryYearFilterTest`+`KnowledgeChunkEmbeddingSyncTest`+`ArticlePermalinkRoutingTest` 合计 178/960 断言，仅 1 例失败且属并行会话未提交的 llms.txt 改写（`SiteDiscoveryController::llms()` 被改成 `'# '.$resolvedSiteName` 并新增 `## Site`/`## About / Canonical Entity`），与跟版无关。主题包相关测试仍撞 §7#3 的 Windows 路径守卫。
+
+`7d0717bc`(#173) 摘取后的闸门（同日，提交后复跑）：JS 侧 `node --test tests/JavaScript/*.test.js` → **302/302 全绿**（含新增 `admin-controls.test.js` 11 例）；PHP 侧 `AdminUiV3RouteRegistryTest|AdminUiV3ShellTest|AdminLoginPageTest|AdminLeadFormsTest|AdminArticlesPageTest|AdminArticleAssistantTest|AdminPageDescriptionPunctuationTest` → **90 tests / 3059 assertions，仅 1 例失败**，且是 §7#1 的存量页脚红（`1 is identical to 6`，`AdminUiV3ShellTest.php:129`），不是本次引入。`AdminUiV3FullPageSmokeTest` 的 2 例 error 是 §7#3 的 Windows `assertChain()` 守卫（本机 `Storage::disk('local')->path('')` 实测返回 `D:\wwwroot\GEOFlow\storage\app\private\`，无前置 `/` 必然 `invalid_path`；该守卫另依赖 `0170000`/`0040000` POSIX 模式位），与暂存集**零交集**（`git diff --cached --name-only` 不含 `app/Support/Site/`、`tests/Support/`）。
 
 ### Step 0 · 先把 fork 自己的闸门跑绿（不带上游改动）
 
@@ -250,7 +252,7 @@ git diff --name-only --diff-filter=U        # 冲突清单，应与 §5 的“�
 1. 合入上游 B 组（版本/运维）+ C 组（AI 通道），这批只碰 `version.json`、AI 服务与模板兼容，冲突面最小。
 2. 合入上游 A 组的外壳部分：`AdminUiRegistry.php` 的 projects / city-subsites 模块 + 对应 `lang/*` + 路由。此处与本次侧栏改动必然冲突，合并后 **重新测量闸门常量**（见下）。
 3. 合入上游 A 组的权限部分（`Admin.php` + 中间件 + migrations），按 Step 2 的决策改写 fork 侧调用点。
-4. 处理 AdminWelcome 删除项（恢复模块或删测试）。
+4. AdminWelcome 已有口径（2026-12-10 定）：**不恢复模块**，合并时把上游那 3 个 AdminWelcome 测试一并排除，做法见 §6 的 `7d0717bc`（`cherry-pick -n` + `git rm -f`，不动 fork 已跟踪文件）。
 5. 重算并提交 `docs/api/management-coverage.json`、`docs/api/management-openapi.json`。
 
 ### Step 4 · 闸门常量重算（不要手填数字）
@@ -311,9 +313,11 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 - `vendor/bin/pint --test`（`app/Support/AdminUiRegistry.php`、`lang/`、两个测试文件、两个 blade）→ **PASS**。
 - 上述验证用的临时探针测试文件已删除，未留在仓库里。
 
-**已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个跟版提交）。**未向任何远端推送。**
+**已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个全量跟版提交 `e3cf30a..c7d17d7`，以及 `63e90f7`/`c8605c2`/`d086312`/`24a4d39` 四篇文档与安全处置、`0a82a97` 的 PR #180 取证、`7d0717b` 的 #173 部分摘取）。
 
-**没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、AdminWelcome 取舍 —— 见 §9。
+**远端状态（2026-12-10 实测 `git rev-parse myfork/dev-local`）**：`myfork/dev-local` = `24a4d398`，即 §9#3 授权那一次快进推送已到位；**`0a82a974` 与 `7d0717bc` 两笔尚未推送**（需新授权，见 §9#12）。`origin` 始终只有只读 fetch，未推送、未开 PR。
+
+**没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、PR #180 遗留工作树与分支清理、`7d0717bc` 的备份推送 —— 见 §9。
 
 ## 9. 决策状态
 
@@ -323,13 +327,14 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | — | AGENTS「提交」条款 | **已改写**（`AGENTS.md` + `docs/agent-config/AGENTS.md`：只提交到本地 `dev-local`，禁止向 `origin` 推送/开 PR） |
 | 1 | 本机 `.env:213` 同步成 `releases/latest`（§7#10） | **已授权并执行 2026-12-10**，`ReleaseVersionMappingTest`+`SecurityReleaseMetadataTest` → OK 9/123 |
 | 2 | 删除 `public/info.php`（§7#5） | **已授权并执行 2026-12-10**（`git rm`） |
-| 3 | 推送 `dev-local` 到 `myfork` 备份 | **已授权**，本次执行普通快进推送（不强制、不带标签、不动 `origin`） |
+| 3 | 推送 `dev-local` 到 `myfork` 备份 | **已授权并已执行**（范围 `d0863127..24a4d398`，普通快进：不强制、不带标签、不动 `origin`）；后续提交见 #12 |
 | 4 | 页脚：恢复上游 6 个外链，还是保留精简版并改测试（§7#1） | 待定 |
 | 5 | 根目录 `test-skill-integration.php` 移入 `tests/` 还是删除（§7#6） | 待定 —— 它在仓库根，站点根指 `public/` 时公网不可达，优先级低于已删的 #2 |
 | 6 | 本机 `php.ini` 启用 `pdo_sqlite`/`sqlite3`（§7#4） | 待定 —— 属系统配置改动 |
-| 7 | AdminWelcome 取舍（§5 第 4 档）：恢复模块，还是连上游带进来的 2 个测试一起删 | 待定 —— 决定后才能摘 `8b32e2c`(#173) |
+| 7 | AdminWelcome 取舍（§5 第 4 档）：恢复模块，还是连上游带进来的 2 个测试一起删 | **已定并执行 2026-12-10**：不恢复模块、不带测试，`8b32e2c`(#173) 以部分摘取方式落到 `7d0717bc`（43 文件 +632/−94，闸门见 §6）|
 | 8 | `66d8c70`(#178) 与 `df77389`(#166) | 阻塞 —— 需等爬虫会话提交 `config/horizon.php`、`routes/console.php`、`app/View/Composers/SiteLayoutComposer.php`、`config/geoflow.php`、`app/Providers/AppServiceProvider.php` |
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
 | 10 | `git fetch --unshallow origin` 取回上游完整历史（§2） | **已授权并执行 2026-12-10** ⇒ `origin/main` 443 提交、62 分支全部可比，取证结论是“无第 14 项可跟” |
 | 11 | 清理 PR #180 的遗留：链接工作树 `D:/wwwroot/GEOFlow-qr-commit`、本地与 `myfork` 上的 `codex/remove-admin-qr-entry`（§2 末节） | 待定 —— `git worktree remove` + `git branch -D` + 远端分支删除都属破坏性操作，需明确授权；`ef60a4d3` 不在 `dev-local` 历史里，删掉后只能从 GitHub 侧找回 |
+| 12 | 把 `7d0717bc` 推到 `myfork/dev-local` 备份 | **未执行** —— §9#3 的授权只覆盖当时 `d0863127..24a4d398` 那一次快进推送；新提交需要新的授权 |
 
