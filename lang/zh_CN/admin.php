@@ -1332,7 +1332,7 @@ return [
     ],
     'login' => [
         'title' => '管理员登录',
-        'subtitle' => 'geo后台管理系统',
+        'subtitle' => ':site_name 后台管理系统',
         'username' => '用户名',
         'password' => '密码',
         'username_placeholder' => '请输入用户名',

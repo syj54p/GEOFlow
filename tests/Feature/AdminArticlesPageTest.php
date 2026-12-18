@@ -1124,7 +1124,7 @@ class AdminArticlesPageTest extends TestCase
         $this->assertStringNotContainsString('https:\/\/configured.example'.$escapedPath, $html);
     }
 
-    public function test_admin_brand_stays_geoflow_when_public_site_name_changes(): void
+    public function test_admin_brand_stays_product_name_when_public_site_name_changes(): void
     {
         $admin = Admin::query()->create([
             'username' => 'admin_brand_admin',
@@ -1143,7 +1143,7 @@ class AdminArticlesPageTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get(route('admin.dashboard'))
             ->assertOk()
-            ->assertSee('GEOFlow')
+            ->assertSee('加客源GEO')
             ->assertDontSee('Public Frontend Name');
     }
 }
