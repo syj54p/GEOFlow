@@ -315,9 +315,11 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 
 **已落盘**：§8 的侧栏交付 + 两个视图缺陷修复，以及本文件与 `AGENTS.md` 规则改写，都已按 pathspec 提交到本地 `dev-local`（`b32a198` 修视图、`4e91a67` 侧栏入口、`06ed38e` 文档与规则，随后是 §6 的 8 个全量跟版提交 `e3cf30a..c7d17d7`，以及 `63e90f7`/`c8605c2`/`d086312`/`24a4d39` 四篇文档与安全处置、`0a82a97` 的 PR #180 取证、`7d0717b` 的 #173 部分摘取）。
 
-**远端状态（2026-12-10 实测）**：`myfork/dev-local` = `7c4a5f90`，与本地一致（`0a82a974`/`7d0717bc`/`7c4a5f90` 已快进推送到位）。`origin` 始终只有只读 fetch：`git ls-remote --heads origin` 是上游自带的 63 个分支，**不存在 `dev-local`**，未推送、未开 PR。
+**远端状态（2026-12-18 实测）**：`myfork/dev-local` = `aac9fe3`，与本地一致（两次普通快进 `24a4d398..7c4a5f90`、`7c4a5f90..aac9fe32`，均不强制、不带标签）。`origin` 始终只有只读 fetch：`git ls-remote --heads origin` 是上游自带的 63 个分支，**不存在 `dev-local`**，未推送、未开 PR。
 
-**没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、PR #180 遗留工作树与分支清理、`7d0717bc` 的备份推送 —— 见 §9。
+**生产状态（2026-12-18 12:15 实测）**：`geo.jiakeyuan.net`（`/www/wwwroot/geoflow`）已从 `9e570c1` 普通快进到 `aac9fe3`，共 35 个提交；`composer install --no-dev --optimize-autoloader` 只做了 5 个 symfony 补丁级更新；6 个增量迁移全部 `Ran`（批次 4，`migrate:status` 的 Pending 数 = 0）；Vite 产物换成本机新建的 31 文件（`manifest.json` md5 `51620c689d2890fa4695b09bdbd889f5` 与本机一致）；`config:cache`/`route:cache`/`view:cache` 重建 + `systemctl reload php83-php-fpm`，全程 18 秒。回滚件在 `/www/backup/geoflow_20261218_120844/`（`geo_flow_pre.dump` 1,128,540 B、`prod_worktree.patch` 140,851 B、旧 `build_runtime`/`build_old`、`crontab.pre`、`prod_head.txt`）。
+
+**没做（等你定）**：页脚 6 外链取舍、新模块视图的完整 i18n 重写、`test-skill-integration.php` 归位、`php.ini` 开启 sqlite、PR #180 遗留工作树与分支清理 —— 见 §9。
 
 ## 9. 决策状态
 
@@ -336,5 +338,7 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 9 | 租户/权限权威模型（§6 Step 2） | 未定 —— 只有走路线 B 才需要现在定 |
 | 10 | `git fetch --unshallow origin` 取回上游完整历史（§2） | **已授权并执行 2026-12-10** ⇒ `origin/main` 443 提交、62 分支全部可比，取证结论是“无第 14 项可跟” |
 | 11 | 清理 PR #180 的遗留：链接工作树 `D:/wwwroot/GEOFlow-qr-commit`、本地与 `myfork` 上的 `codex/remove-admin-qr-entry`（§2 末节） | 待定 —— `git worktree remove` + `git branch -D` + 远端分支删除都属破坏性操作，需明确授权；`ef60a4d3` 不在 `dev-local` 历史里，删掉后只能从 GitHub 侧找回 |
-| 12 | 把 `7d0717bc` 等提交推到 `myfork/dev-local` 备份 | **已授权并执行 2026-12-10**：普通快进 `git push myfork dev-local:dev-local` → `24a4d398..7c4a5f90`，不带标签、不强制。核验 `git ls-remote myfork refs/heads/dev-local` = `7c4a5f90`（与本地一致），`git ls-remote --heads origin` 共 63 个分支且**不含 `dev-local`** ⇒ 上游未被推送过 |
+| 12 | 把 `7d0717bc` 等提交推到 `myfork/dev-local` 备份 | **已授权并执行 2026-12-10**：普通快进 `git push myfork dev-local:dev-local` → `24a4d398..7c4a5f90`，不带标签、不强制。核验 `git ls-remote myfork refs/heads/dev-local` = `7c4a5f90`（与本地一致），`git ls-remote --heads origin` 共 63 个分支且**不含 `dev-local`** ⇒ 上游未被推送过。后续 `7c4a5f90..aac9fe32` 的第二次推送见 #13 前置 |
+| 13 | 部署到生产 `geo.jiakeyuan.net` | **已授权并执行 2026-12-18**：你选「全量快进到 `aac9fe3`」+「接受 3–5 分钟维护窗口」。实际 `9e570c1..aac9fe3` FF 35 个提交、6 个增量迁移全部 `Ran`、Vite 产物换成机新构建、三缓存重建 + FPM 优雅 reload，用时 **18 秒**，窗口内**零请求级报错**（`/up` `/` `/ageo/login` `/sitemap.xml` 均 200，登录页已出 `admin-controls.css?v=20261111-1` 与 `gf-admin-controls`，36 条新路由注册） |
+| 14 | 本次部署暴露的两条待办 | ① **维护模式实际没生效**：脚本用了 `artisan down --message=…`，Laravel 12 无该选项（`down_flag=NO`），只是停了 `geoflow-queue` 与 crontab 的 `schedule:run`。这次因 18 秒无报错而未受影响，但下次必须用 `php artisan down --retry=300`（提示文案走 `lang` 或 `--render`）。② **生产队列缺 ai-quality 消费者**：systemd `geoflow-queue` 只跑 `--queue=geoflow,default`，而 `geoflow:ai-quality-health` 每分钟检查 `ai-quality`/`ai-quality-backfill` ⇒ 部署前即长期失败（`laravel-2026-12-17.log` 1440 次）。要么补两个 worker 服务，要么在 `GEOFLOW_AI_QUALITY_*_PERCENT=0` 灰度未开期间把这条分钟级检查从调度里摘掉 |
 
