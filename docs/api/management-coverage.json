@@ -1,7 +1,7 @@
 {
     "schema_version": 1,
     "support_stage": "remote-management-preview",
-    "admin_route_count": 422,
+    "admin_route_count": 503,
     "legacy_cli_operations": [
         {
             "name": "article.ai-optimization-apply",
@@ -1432,6 +1432,15 @@
         },
         {
             "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/articles/ai-quality/optimization/geo-tiers",
+            "name": "admin.articles.ai-quality.optimization.geo-tiers",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleAiOptimizationController@geoTiers",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
                 "POST"
             ],
             "uri": "geo_admin/articles/batch/delete",
@@ -1542,9 +1551,27 @@
             "methods": [
                 "POST"
             ],
+            "uri": "geo_admin/articles/geo-diagnosis/batch-quick-assess",
+            "name": "admin.article-diagnosis.batch-quick-assess",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleDiagnosisController@batchQuickAssess",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
             "uri": "geo_admin/articles/trash/empty",
             "name": "admin.articles.trash.empty",
             "action": "App\\Http\\Controllers\\Admin\\ArticleController@emptyTrash",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/articles/{articleId}/ai-quality/optimization/geo-tier",
+            "name": "admin.articles.ai-quality.optimization.geo-tier",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleAiOptimizationController@geoTierRecommendation",
             "remote_coverage": "pending_domain_mapping"
         },
         {
@@ -1657,6 +1684,33 @@
         },
         {
             "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/articles/{articleId}/geo-diagnosis/history",
+            "name": "admin.article-diagnosis.history",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleDiagnosisController@history",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/articles/{articleId}/geo-diagnosis/latest",
+            "name": "admin.article-diagnosis.latest",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleDiagnosisController@latest",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/articles/{articleId}/geo-diagnosis/run",
+            "name": "admin.article-diagnosis.run",
+            "action": "App\\Http\\Controllers\\Admin\\ArticleDiagnosisController@run",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
                 "POST"
             ],
             "uri": "geo_admin/articles/{articleId}/restore",
@@ -1756,6 +1810,96 @@
         },
         {
             "methods": [
+                "DELETE"
+            ],
+            "uri": "geo_admin/brand-monitor/keywords/{id}",
+            "name": "admin.brand-monitor.keywords.destroy",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@removeKeyword",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor/keywords",
+            "name": "admin.brand-monitor.keywords.index",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@keywords",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/brand-monitor/keywords",
+            "name": "admin.brand-monitor.keywords.store",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@addKeyword",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "PUT"
+            ],
+            "uri": "geo_admin/brand-monitor/platforms/{id}",
+            "name": "admin.brand-monitor.platforms.update",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@updatePlatform",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor/platforms",
+            "name": "admin.brand-monitor.platforms.index",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@platforms",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor/sentiment",
+            "name": "admin.brand-monitor.sentiment",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@sentiment",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor/sources",
+            "name": "admin.brand-monitor.sources",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@sources",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/brand-monitor/visibility/refresh",
+            "name": "admin.brand-monitor.visibility.refresh",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@refreshVisibility",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor/visibility",
+            "name": "admin.brand-monitor.visibility",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@visibility",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/brand-monitor",
+            "name": "admin.brand-monitor.index",
+            "action": "App\\Http\\Controllers\\Admin\\BrandMonitorController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
                 "GET"
             ],
             "uri": "geo_admin/categories/create",
@@ -1806,6 +1950,231 @@
             "uri": "geo_admin/categories",
             "name": "admin.categories.index",
             "action": "App\\Http\\Controllers\\Admin\\CategoryController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/citation-verifications/article/{articleId}/create-tasks",
+            "name": "admin.citation-verifications.create-tasks",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@createTasks",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/citation-verifications/article/{articleId}/stats",
+            "name": "admin.citation-verifications.stats",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@stats",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/citation-verifications/article/{articleId}/verify-all",
+            "name": "admin.citation-verifications.verify-all",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@verifyAll",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/citation-verifications/article/{articleId}",
+            "name": "admin.citation-verifications.index",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/citation-verifications/{verificationId}/delete",
+            "name": "admin.citation-verifications.delete",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@destroy",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/citation-verifications/{verificationId}/retry",
+            "name": "admin.citation-verifications.retry",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@retry",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/citation-verifications/{verificationId}/verify",
+            "name": "admin.citation-verifications.verify",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@verify",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/citation-verifications/{verificationId}",
+            "name": "admin.citation-verifications.show",
+            "action": "App\\Http\\Controllers\\Admin\\CitationVerificationController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-factory/article/{articleId}/generate-schema",
+            "name": "admin.content-factory.article.generate-schema",
+            "action": "App\\Http\\Controllers\\Admin\\ContentFactoryController@generateSchema",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-factory/article/{articleId}/progress",
+            "name": "admin.content-factory.article.progress",
+            "action": "App\\Http\\Controllers\\Admin\\ContentFactoryController@articleProgress",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-factory/stages",
+            "name": "admin.content-factory.stages",
+            "action": "App\\Http\\Controllers\\Admin\\ContentFactoryController@stages",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-factory/task/{taskId}/distribution",
+            "name": "admin.content-factory.task.distribution",
+            "action": "App\\Http\\Controllers\\Admin\\ContentFactoryController@taskDistribution",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates/api/recommend",
+            "name": "admin.content-templates.recommend",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@recommend",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/batch/toggle",
+            "name": "admin.content-templates.batch.toggle",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@batchToggle",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates/create",
+            "name": "admin.content-templates.create",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@create",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/create",
+            "name": "admin.content-templates.store",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@store",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/reorder",
+            "name": "admin.content-templates.reorder",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@reorder",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}/apply",
+            "name": "admin.content-templates.apply",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@applyToArticle",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}/delete",
+            "name": "admin.content-templates.delete",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@destroy",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}/edit",
+            "name": "admin.content-templates.edit",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@edit",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}/render-prompt",
+            "name": "admin.content-templates.render-prompt",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@renderPrompt",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}/validate-quality",
+            "name": "admin.content-templates.validate-quality",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@validateQuality",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}",
+            "name": "admin.content-templates.show",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "PUT"
+            ],
+            "uri": "geo_admin/content-templates/{templateId}",
+            "name": "admin.content-templates.update",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@update",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/content-templates",
+            "name": "admin.content-templates.index",
+            "action": "App\\Http\\Controllers\\Admin\\ContentTemplateController@index",
             "remote_coverage": "pending_domain_mapping"
         },
         {
@@ -2316,6 +2685,249 @@
             "methods": [
                 "GET"
             ],
+            "uri": "geo_admin/geo-diagnosis/dashboard",
+            "name": "admin.geo-diagnosis.dashboard",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisDashboardController@dashboard",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-diagnosis/settings/api",
+            "name": "admin.geo-diagnosis.settings.show",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisSettingsController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-diagnosis/settings",
+            "name": "admin.geo-diagnosis.settings.index",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisSettingsController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "PUT"
+            ],
+            "uri": "geo_admin/geo-diagnosis/settings",
+            "name": "admin.geo-diagnosis.settings.update",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisSettingsController@update",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-diagnosis/sites",
+            "name": "admin.geo-diagnosis.sites",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisDashboardController@sites",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-diagnosis",
+            "name": "admin.geo-diagnosis.index",
+            "action": "App\\Http\\Controllers\\Admin\\GeoDiagnosisDashboardController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-inflow/actions",
+            "name": "admin.geo-inflow.actions",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@actionHistory",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-inflow/article/{articleId}/action",
+            "name": "admin.geo-inflow.article.action",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@executeAction",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-inflow/article/{articleId}/evaluate",
+            "name": "admin.geo-inflow.article.evaluate",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@evaluateArticle",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-inflow/dashboard",
+            "name": "admin.geo-inflow.dashboard",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@dashboard",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-inflow/task/{taskId}/evaluate",
+            "name": "admin.geo-inflow.task.evaluate",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@evaluateTask",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-inflow",
+            "name": "admin.geo-inflow.index",
+            "action": "App\\Http\\Controllers\\Admin\\GeoInflowController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-knowledge/apply-suggestion",
+            "name": "admin.geo-knowledge.apply-suggestion",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@applySuggestion",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-knowledge/create",
+            "name": "admin.geo-knowledge.create",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@create",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-knowledge/create",
+            "name": "admin.geo-knowledge.store",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@store",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-knowledge/suggestions",
+            "name": "admin.geo-knowledge.suggestions",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@suggestions",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-knowledge/{knowledgeId}/delete",
+            "name": "admin.geo-knowledge.delete",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@destroy",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-knowledge/{knowledgeId}/edit",
+            "name": "admin.geo-knowledge.edit",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@edit",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-knowledge/{knowledgeId}",
+            "name": "admin.geo-knowledge.show",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "PUT"
+            ],
+            "uri": "geo_admin/geo-knowledge/{knowledgeId}",
+            "name": "admin.geo-knowledge.update",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@update",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-knowledge",
+            "name": "admin.geo-knowledge.index",
+            "action": "App\\Http\\Controllers\\Admin\\GeoKnowledgeController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-verification-reports/article/{articleId}/generate",
+            "name": "admin.geo-verification-reports.generate",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@generate",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-verification-reports/batch/generate",
+            "name": "admin.geo-verification-reports.batch.generate",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@batchGenerate",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/geo-verification-reports/{reportId}/delete",
+            "name": "admin.geo-verification-reports.delete",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@destroy",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-verification-reports/{reportId}/export",
+            "name": "admin.geo-verification-reports.export",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@exportHtml",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-verification-reports/{reportId}",
+            "name": "admin.geo-verification-reports.show",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/geo-verification-reports",
+            "name": "admin.geo-verification-reports.index",
+            "action": "App\\Http\\Controllers\\Admin\\GeoVerificationReportController@index",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
             "uri": "geo_admin/image-libraries/create",
             "name": "admin.image-libraries.create",
             "action": "App\\Http\\Controllers\\Admin\\ImageLibraryController@create",
@@ -2472,6 +3084,24 @@
             "uri": "geo_admin/keyword-libraries/{libraryId}/edit",
             "name": "admin.keyword-libraries.edit",
             "action": "App\\Http\\Controllers\\Admin\\KeywordLibraryController@edit",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/keyword-libraries/{libraryId}/expand",
+            "name": "admin.keyword-libraries.expand.preview",
+            "action": "App\\Http\\Controllers\\Admin\\KeywordLibraryController@expandPreview",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/keyword-libraries/{libraryId}/expand",
+            "name": "admin.keyword-libraries.expand.store",
+            "action": "App\\Http\\Controllers\\Admin\\KeywordLibraryController@expandStore",
             "remote_coverage": "pending_domain_mapping"
         },
         {
@@ -3165,6 +3795,114 @@
             "uri": "geo_admin/link-pool",
             "name": "admin.link-pool.overview",
             "action": "App\\Http\\Controllers\\Admin\\LinkPoolController@overview",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/local-entities/create",
+            "name": "admin.local-entities.create",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@create",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/create",
+            "name": "admin.local-entities.store",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@store",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/archive",
+            "name": "admin.local-entities.archive",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@archive",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/audit",
+            "name": "admin.local-entities.audit",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@audit",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/confirmations/{group}",
+            "name": "admin.local-entities.confirmations",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@confirm",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/delete",
+            "name": "admin.local-entities.delete",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@destroy",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/edit",
+            "name": "admin.local-entities.edit",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@edit",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/publish",
+            "name": "admin.local-entities.publish",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@publish",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/rollback",
+            "name": "admin.local-entities.rollback",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@rollback",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "POST"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}/update",
+            "name": "admin.local-entities.update",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@update",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/local-entities/{entityId}",
+            "name": "admin.local-entities.show",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@show",
+            "remote_coverage": "pending_domain_mapping"
+        },
+        {
+            "methods": [
+                "GET"
+            ],
+            "uri": "geo_admin/local-entities",
+            "name": "admin.local-entities.index",
+            "action": "App\\Http\\Controllers\\Admin\\LocalEntityAdminController@index",
             "remote_coverage": "pending_domain_mapping"
         },
         {
@@ -4551,15 +5289,6 @@
             "uri": "geo_admin/url-import",
             "name": "admin.url-import.store",
             "action": "App\\Http\\Controllers\\Admin\\UrlImportController@store",
-            "remote_coverage": "pending_domain_mapping"
-        },
-        {
-            "methods": [
-                "POST"
-            ],
-            "uri": "geo_admin/welcome/dismiss",
-            "name": "admin.welcome.dismiss",
-            "action": "App\\Http\\Controllers\\Admin\\AdminWelcomeController@dismiss",
             "remote_coverage": "pending_domain_mapping"
         },
         {

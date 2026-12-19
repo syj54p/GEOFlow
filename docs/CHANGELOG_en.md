@@ -2,6 +2,15 @@
 
 This document tracks user-facing updates in the public repository. For future GitHub pushes, update this file together with the Chinese version in `CHANGELOG.md`.
 
+## 2026-12-19
+
+### AI crawler monitoring and GEO diagnosis upgrades (unreleased)
+
+- Added network-wide AI crawler telemetry: each customer server routes only AI crawler visits into a dedicated log and ships them in batches, and the platform ingests them asynchronously into daily aggregates. Customers read only their own sites while operators see the global rollup and unassigned domains. Ingest credentials are separate from admin accounts, only their fingerprints are stored, raw detail rows rotate out on a schedule while aggregates stay; one-command Baota installers for Linux and Windows plus a no-daemon fallback ship with the package.
+- Layered crawl policy: site robots output now separates real-time search/citation AI crawlers from foundation-model training crawlers, each group can be toggled independently, and a `Content-Signal` directive is emitted for engines that support it.
+- Upgraded AI visibility diagnosis: the index-file check now audits reachability, soft 404 and redirect interception, structural completeness and a 15 KB signal-to-noise budget instead of mere reachability; the structured-data check understands `@graph` entity graphs, validating the primary content node, anchor reference closure and duplicate-identifier conflicts; batch content gains cross-page template-sameness and AI throat-clearing intro detection.
+- The public API adds a read-only crawler monitoring surface and an operational management surface, scoped as "read own data" versus "global control"; unregistered domains are automatically quarantined.
+
 ## 2026-11-12
 
 ### Admin controls and version notices (unreleased)
