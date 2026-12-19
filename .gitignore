@@ -37,3 +37,6 @@ desktop.ini
 *~
 /.qoder
 /.cursor
+/storage/framework/geoflow-upgrades/
+/composer.phar
+/.tmp_geo_seo_skills/
