@@ -82,6 +82,11 @@ final class SiteUrlGenerator
         return $this->url('/llms.txt');
     }
 
+    public function llmsFull(): string
+    {
+        return $this->url('/llms-full.txt');
+    }
+
     public function sitemapText(): string
     {
         return $this->url('/sitemap.txt');

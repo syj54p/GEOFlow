@@ -112,6 +112,7 @@ Route::middleware(['site.locale', 'site.view_log'])->group(function (): void {
     Route::get('/about', [AboutController::class, 'index'])->name('site.about');
     Route::get('/robots.txt', [SiteDiscoveryController::class, 'robots'])->name('site.robots');
     Route::get('/llms.txt', [SiteDiscoveryController::class, 'llms'])->name('site.llms');
+    Route::get('/llms-full.txt', [SiteDiscoveryController::class, 'llmsFull'])->name('site.llms.full');
     Route::get('/sitemap.txt', [SiteDiscoveryController::class, 'sitemapText'])->name('site.sitemap.text');
     Route::get('/sitemap.xml', [SiteDiscoveryController::class, 'sitemap'])->name('site.sitemap');
     Route::get('/sitemaps/topics-{page}.xml', [SiteDiscoveryController::class, 'topicSitemapShard'])->whereNumber('page')->name('site.topics.sitemap');

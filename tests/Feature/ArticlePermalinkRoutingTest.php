@@ -203,10 +203,13 @@ class ArticlePermalinkRoutingTest extends TestCase
             ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
             ->assertSee('# Primary GEO Site')
             ->assertSee('> A trusted publication for AI operators.', false)
-            ->assertSee('- [Home]('.$baseUrl.'/): The public site homepage.', false)
+            ->assertSee('- [Home]('.$baseUrl.'/): The public site homepage and latest editorial overview.', false)
+            ->assertSee('- [About]('.$baseUrl.'/about): Canonical organization profile, editorial scope, and contact details.', false)
             ->assertSee('- [XML Sitemap]('.$baseUrl.'/sitemap.xml): Canonical URLs and verified last modification timestamps for search engines.', false)
             ->assertSee('- [Text Sitemap]('.$baseUrl.'/sitemap.txt): One canonical URL per line for simple sitemap consumers.', false)
             ->assertSee('- [Permalink article]('.$baseUrl.'/article/'.$article->slug.'): Permalink description', false)
+            // 全量归档另走 /llms-full.txt，/llms.txt 只留 15KB 以内的信噪比预算入口。
+            ->assertSee('- [Full Archive Index]('.$baseUrl.'/llms-full.txt)', false)
             ->assertSee('Published: 2026-09-12T00:30:00+00:00', false)
             ->assertSee('Updated: 2026-09-12T00:30:00+00:00', false);
         $this->get('/sitemap.txt')
