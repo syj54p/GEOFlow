@@ -12,11 +12,13 @@ use App\Models\TitleLibrary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\TenantApiTokens;
 use Tests\TestCase;
 
 class ApiManagementOperationTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     private function setupTask(): array
     {
@@ -26,7 +28,7 @@ class ApiManagementOperationTest extends TestCase
         Title::query()->create(['library_id' => $library->id, 'title' => 'Queue once', 'used_count' => 0, 'usage_count' => 0]);
         $task = Task::query()->create(['name' => 'Receipt task', 'title_library_id' => $library->id, 'status' => 'active', 'schedule_enabled' => 1, 'article_limit' => 1, 'created_count' => 0, 'need_review' => true]);
 
-        return [$admin, $task, $admin->createToken('first', ['tasks:write'])->plainTextToken];
+        return [$admin, $task, $this->tenantToken($admin, 'first', ['tasks:write'])];
     }
 
     public function test_response_loss_and_relogin_recover_the_same_real_queue_run(): void
@@ -37,7 +39,7 @@ class ApiManagementOperationTest extends TestCase
             ->assertJsonPath('data.state', 'queued')->assertJsonPath('data.replayed', false);
         $operation = $first->json('data.operation_id');
         $admin->tokens()->delete();
-        $replacement = $admin->createToken('replacement', ['tasks:write'])->plainTextToken;
+        $replacement = $this->tenantToken($admin, 'replacement', ['tasks:write']);
         $this->withToken($replacement)->postJson('/api/v1/tasks/'.$task->id.'/enqueue')->assertOk()
             ->assertJsonPath('data.operation_id', $operation)->assertJsonPath('data.replayed', true);
         $this->assertSame(1, TaskRun::query()->count());
@@ -66,10 +68,10 @@ class ApiManagementOperationTest extends TestCase
         [$admin, $task, $token] = $this->setupTask();
         $id = $this->withToken($token)->withHeader('X-Client-Request-Id', 'receipt-permissions')
             ->postJson('/api/v1/tasks/'.$task->id.'/enqueue')->assertCreated()->json('data.operation_id');
-        $this->withToken($admin->createToken('narrow', ['tasks:read'])->plainTextToken)
+        $this->withToken($this->tenantToken($admin, 'narrow', ['tasks:read']))
             ->getJson('/api/v1/management/operations/'.$id)->assertForbidden();
         $other = Admin::query()->create(['username' => 'other-reader', 'password' => 'test-only', 'role' => 'super_admin', 'status' => 'active']);
-        $this->withToken($other->createToken('other', ['tasks:write'])->plainTextToken)
+        $this->withToken($this->tenantToken($other, 'other', ['tasks:write']))
             ->getJson('/api/v1/management/operations/'.$id)->assertNotFound();
     }
 

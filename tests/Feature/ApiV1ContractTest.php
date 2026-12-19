@@ -36,6 +36,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Tests\TestCase;
+use Tests\Support\TenantApiTokens;
 
 /**
  * API v1 契约：鉴权、scope、登录与统一信封（SQLite 测试库依赖 {@see 2026_04_18_120002_sqlite_geoflow_minimal_for_testing}）。
@@ -43,6 +44,7 @@ use Tests\TestCase;
 class ApiV1ContractTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     private function createActiveAdmin(string $username = 'api_test_admin', string $password = 'secret-123'): Admin
     {
@@ -62,9 +64,7 @@ class ApiV1ContractTest extends TestCase
      */
     private function createBearerToken(Admin $admin, array $scopes): array
     {
-        $plain = $admin->createToken('contract-test', $scopes)->plainTextToken;
-
-        return ['plain' => $plain];
+        return ['plain' => $this->tenantToken($admin, 'contract-test', $scopes)];
     }
 
     public function test_article_quality_status_uses_read_scope_and_a_lightweight_contract(): void
@@ -1196,6 +1196,8 @@ class ApiV1ContractTest extends TestCase
             'file_type' => 'markdown',
             'character_count' => 18,
             'word_count' => 18,
+            // 全局知识库（site_id 为空）对租户只读，写保护会先于「被引用不可删」返回 403。
+            'site_id' => self::TENANT_SITE_ID,
         ]);
         $task = Task::query()->create([
             'name' => 'API task uses knowledge',

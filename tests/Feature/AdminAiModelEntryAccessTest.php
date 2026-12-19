@@ -22,10 +22,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Tests\Support\TenantApiTokens;
 
 class AdminAiModelEntryAccessTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     public function test_api_catalog_is_scoped_and_sanitized_with_personal_models_before_shared_models(): void
     {
@@ -115,7 +117,7 @@ class AdminAiModelEntryAccessTest extends TestCase
             ]);
         }
 
-        $token = $actor->createToken('task-response', ['tasks:read'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'task-response', ['tasks:read']);
         DB::flushQueryLog();
         DB::enableQueryLog();
         $response = $this->withHeader('Authorization', 'Bearer '.$token)
@@ -290,7 +292,7 @@ class AdminAiModelEntryAccessTest extends TestCase
         $peer = $this->admin('peer', 'admin');
         $personal = $this->model($actor, 'Personal Chat', 'chat');
         $peerModel = $this->model($peer, 'Peer Chat', 'chat');
-        $token = $actor->createToken('tasks', ['tasks:write', 'tasks:read'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'tasks', ['tasks:write', 'tasks:read']);
         $created = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/tasks', $this->taskPayload((int) $personal->id))
             ->assertCreated();
@@ -312,7 +314,7 @@ class AdminAiModelEntryAccessTest extends TestCase
         $provider = $this->admin('provider', 'super_admin');
         $actor = $this->admin('actor', 'admin', $provider);
         $shared = $this->model($provider, 'Shared Chat', 'chat');
-        $token = $actor->createToken('tasks', ['tasks:write', 'tasks:read'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'tasks', ['tasks:write', 'tasks:read']);
         $created = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/tasks', $this->taskPayload((int) $shared->id))
             ->assertCreated()
@@ -352,7 +354,7 @@ class AdminAiModelEntryAccessTest extends TestCase
         $provider = $this->admin('task-replay-provider', 'super_admin');
         $actor = $this->admin('task-replay-actor', 'admin', $provider);
         $shared = $this->model($provider, 'Replay Shared Secret Name', 'chat');
-        $token = $actor->createToken('task-replay', ['tasks:write', 'tasks:read'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'task-replay', ['tasks:write', 'tasks:read']);
         $payload = $this->taskPayload((int) $shared->id);
 
         $created = $this->withHeader('Authorization', 'Bearer '.$token)
@@ -1014,8 +1016,6 @@ class AdminAiModelEntryAccessTest extends TestCase
     /** @param list<string> $scopes */
     private function actingWithToken(Admin $admin, array $scopes): static
     {
-        $plainToken = $admin->createToken('entry-access', $scopes)->plainTextToken;
-
-        return $this->withHeader('Authorization', 'Bearer '.$plainToken);
+        return $this->withHeader('Authorization', 'Bearer '.$this->tenantToken($admin, 'entry-access', $scopes));
     }
 }

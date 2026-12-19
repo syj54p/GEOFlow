@@ -22,11 +22,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Tests\Support\TenantApiTokens;
 use Tests\TestCase;
 
 class TaskDLibraryHardeningTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     public function test_material_item_api_rejects_arrays_before_the_service_can_cast_them(): void
     {
@@ -121,7 +123,7 @@ class TaskDLibraryHardeningTest extends TestCase
         Storage::fake('public');
         config()->set('geoflow.legacy_image_path_input', true);
         $admin = $this->createAdmin('image-parent-lock');
-        $token = $admin->createToken('image-parent-lock', ['materials:write'])->plainTextToken;
+        $token = $this->tenantToken($admin, 'image-parent-lock', ['materials:write']);
         $headers = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
         $baseLevel = DB::connection()->transactionLevel();
         $queries = [];
@@ -746,7 +748,7 @@ class TaskDLibraryHardeningTest extends TestCase
     private function materialFixtures(): array
     {
         $admin = $this->createAdmin('material-hardening-'.uniqid());
-        $token = $admin->createToken('task-d-hardening', ['materials:read', 'materials:write'])->plainTextToken;
+        $token = $this->tenantToken($admin, 'task-d-hardening', ['materials:read', 'materials:write']);
         $keywordLibrary = KeywordLibrary::query()->create(['name' => 'API Keywords', 'description' => '', 'keyword_count' => 0]);
         $titleLibrary = TitleLibrary::query()->create([
             'name' => 'API Titles', 'description' => '', 'title_count' => 0,

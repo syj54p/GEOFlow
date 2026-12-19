@@ -22,12 +22,14 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\ChecksUrlChanges;
+use Tests\Support\TenantApiTokens;
 use Tests\TestCase;
 
 class UrlChangeSecurityTest extends TestCase
 {
     use ChecksUrlChanges;
     use RefreshDatabase;
+    use TenantApiTokens;
 
     protected function setUp(): void
     {
@@ -190,7 +192,7 @@ class UrlChangeSecurityTest extends TestCase
         foreach (['admin' => 403, 'super_admin' => 409] as $role => $status) {
             $admin = $this->admin();
             $admin->update(['role' => $role]);
-            $token = $admin->createToken('url-guard', ['materials:write', 'articles:write'])->plainTextToken;
+            $token = $this->tenantToken($admin, 'url-guard', ['materials:write', 'articles:write']);
             app('auth')->forgetGuards();
             $this->withHeader('Authorization', 'Bearer '.$token)
                 ->patchJson('/api/v1/materials/categories/'.$category->id, ['name' => 'Attempted', 'slug' => 'new-url', 'force' => true, 'confirmed' => true])

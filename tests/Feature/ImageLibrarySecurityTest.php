@@ -27,11 +27,13 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use RuntimeException;
+use Tests\Support\TenantApiTokens;
 use Tests\TestCase;
 
 class ImageLibrarySecurityTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     private int $adminSequence = 0;
 
@@ -1938,7 +1940,7 @@ class ImageLibrarySecurityTest extends TestCase
 
     private function materialsToken(): string
     {
-        return $this->createAdmin()->createToken('image-security', ['materials:read', 'materials:write'])->plainTextToken;
+        return $this->tenantToken($this->createAdmin(), 'image-security', ['materials:read', 'materials:write']);
     }
 
     private function gifUpload(bool $alternate = false): UploadedFile

@@ -30,10 +30,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
+use Tests\Support\TenantApiTokens;
 
 class TopicIntegrationSafetyTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantApiTokens;
 
     public function test_final_api_tasks_write_without_publish_scope_cannot_activate_auto_publish(): void
     {
@@ -42,7 +44,7 @@ class TopicIntegrationSafetyTest extends TestCase
         $model = $this->model();
         $library = TitleLibrary::query()->create(['name' => 'Scoped API topic titles']);
         Title::query()->create(['library_id' => $library->id, 'title' => 'GEO Guide']);
-        $token = $actor->createToken('topic-no-publish', ['tasks:write', 'tasks:read'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'topic-no-publish', ['tasks:write', 'tasks:read']);
         $response = $this->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/tasks', [
             'content_type' => 'topic', 'name' => 'Topic API scope check', 'target_site_key' => 'primary',
             'title_library_id' => $library->id, 'ai_model_id' => $model->id, 'topic_limit' => 3,
@@ -60,7 +62,7 @@ class TopicIntegrationSafetyTest extends TestCase
     {
         Queue::fake();
         $actor = $this->actor();
-        $token = $actor->createToken('topic-scope', ['tasks:read', 'tasks:write'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'topic-scope', ['tasks:read', 'tasks:write']);
         $response = $this->withHeader('Authorization', 'Bearer '.$token)->postJson('/api/v1/tasks', ['content_type' => 'topic', 'name' => 'Safe default topic', 'target_site_key' => 'primary', 'topic_limit' => 3, 'publish_interval' => 3600, 'status' => 'paused']);
         $response->assertCreated();
         $task = Task::query()->where('name', 'Safe default topic')->firstOrFail();
@@ -76,7 +78,7 @@ class TopicIntegrationSafetyTest extends TestCase
         $lib = TitleLibrary::query()->create(['name' => 'Receipt titles']);
         Title::query()->create(['library_id' => $lib->id, 'title' => 'GEO receipt']);
         $task = app(TopicTaskService::class)->save(['name' => 'Receipt task', 'target_site_key' => 'primary', 'title_library_id' => $lib->id, 'ai_model_id' => $this->model()->id, 'topic_limit' => 3, 'publish_interval' => 3600, 'status' => 'active'], $actor);
-        $token = $actor->createToken('receipt', ['tasks:write', 'articles:publish'])->plainTextToken;
+        $token = $this->tenantToken($actor, 'receipt', ['tasks:write', 'articles:publish']);
         $key = (string) Str::uuid();
         $this->withHeader('Authorization', 'Bearer '.$token)->withHeader('X-Client-Request-Id', $key)->postJson('/api/v1/tasks/'.$task->id.'/enqueue', ['job_type' => 'generate_topic'])->assertCreated();
         $this->postJson('/api/v1/tasks/'.$task->id.'/enqueue', ['job_type' => 'generate_topic'])->assertOk()->assertJsonPath('data.replayed', true);
@@ -213,7 +215,6 @@ class TopicIntegrationSafetyTest extends TestCase
     {
         return Admin::query()->firstOrCreate(['username' => 'topic_public_admin'], ['email' => 'topic-public@example.test', 'password' => 'password', 'role' => 'super_admin', 'status' => 'active']);
     }
-
     private function model(): AiModel
     {
         $model = AiModel::query()->firstOrNew(['name' => 'Topic test model']);
