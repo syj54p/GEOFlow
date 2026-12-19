@@ -12,6 +12,7 @@ use App\Services\GeoFlow\GeoDiagnosis\Checkers\CanonicalLinkChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\CitationCredibilityChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\CompetitorQuoteChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\ContentStructureQualityChecker;
+use App\Services\GeoFlow\GeoDiagnosis\Checkers\ContentSamenessDiagnosisChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\DomainAuthorityChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\FaqAndDefinitionChecker;
 use App\Services\GeoFlow\GeoDiagnosis\Checkers\H1TitleChecker;
@@ -349,6 +350,7 @@ final class GeoDiagnosisOrchestrator
             new HeadingHierarchyChecker(),
             new ParagraphLengthChecker(),
             new FaqAndDefinitionChecker(),
+            new ContentSamenessDiagnosisChecker(),
 
             // 知识对齐 (KA)
             new KnowledgeCoverageChecker(),

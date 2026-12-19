@@ -140,6 +140,13 @@ return [
         'enabled' => filter_var(env('GEOFLOW_PLATFORM_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    // AI 爬虫分层访问策略：区分实时搜索引用爬虫（Tier 1）与基础模型训练爬虫（Tier 2）。
+    'ai_crawler_policy' => [
+        'allow_search_bots' => filter_var(env('GEOFLOW_AI_ALLOW_SEARCH_BOTS', true), FILTER_VALIDATE_BOOLEAN),
+        'allow_training_bots' => filter_var(env('GEOFLOW_AI_ALLOW_TRAINING_BOTS', true), FILTER_VALIDATE_BOOLEAN),
+        'emit_content_signal' => filter_var(env('GEOFLOW_AI_EMIT_CONTENT_SIGNAL', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     // 后台入口路径前缀，如 /geo_admin（勿与前台路由冲突）
     'admin_base_path' => '/'.$adminBasePath,
 

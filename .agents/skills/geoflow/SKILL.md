@@ -29,3 +29,13 @@ One mode: source/tests→development; runtime writes→operations; themes/payloa
 - Native edits: explicit code scope and password reauthentication; protected secret input.
 - Separate preview/import/sync/activation/publication/update/rollback. High-risk actions: exact target and explicit authorization.
 - Report mode/redacted identity, changes/checks, state/limits.
+
+
+## GEO & Content Quality Standards (Integrated)
+
+When working on public-site SEO/GEO discovery, structured data, or content quality rules:
+
+- **AI Crawler Tiering (`RobotsPolicy`)**: Separate live AI search citation crawlers (`OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Perplexity-User`, `Claude-SearchBot`, `Claude-User`, `Googlebot`, `Bingbot`) from foundation-model training crawlers (`GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot`, `Meta-ExternalAgent`, `Bytespider`, `Amazonbot`) via `config('geoflow.ai_crawler_policy')`, and preserve `Content-Signal` headers/directives.
+- **`llms.txt` Signal-to-Noise Budget**: Keep `/llms.txt` concise (`<= 15 KB` curated pillars + `## About / Canonical Entity` anchor) and route full archives to `/llms-full.txt` under `## Optional`.
+- **Schema.org `@graph` Anchors (`SchemaGraphBuilder`)**: Emit a single `@graph` JSON-LD block anchored to stable `@id` URIs (`#website`, `#organization`, `#person-*`, `#webpage`, `#article`), sanitize `sameAs` to reject same-domain URLs, code repositories, or DOIs, and strip empty/null properties.
+- **Anti-Scaled-Content Guard (`ContentSamenessChecker` / `CS-05`)**: Evaluate batch articles against sibling articles using entity/number-masked 3-gram skeleton similarity (`>= 0.72` fail, `>= 0.55` warn) and flag generic AI throat-clearing intros.

@@ -8,6 +8,9 @@ use App\Models\AiModel;
 use App\Models\Article;
 use App\Models\Prompt;
 use App\Models\Task;
+use App\Services\Site\SiteUrlGenerator;
+use App\Support\Site\SchemaGraphBuilder;
+use App\Support\Site\SiteSettingsBag;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -74,8 +77,17 @@ final class SchemaOrgJsonLdGenerator
             );
 
             $rawText = $response->text ?? '';
+            $parsed = $this->parseJsonLd($rawText);
+            if ($parsed === null) {
+                return null;
+            }
 
-            return $this->parseJsonLd($rawText);
+            return SchemaGraphBuilder::normalizeToGraph(
+                $parsed,
+                $article,
+                app(SiteUrlGenerator::class),
+                SiteSettingsBag::all(),
+            );
         } catch (\Throwable $exception) {
             Log::warning('Schema.org generation AI call failed.', [
                 'article_id' => (int) $article->id,
