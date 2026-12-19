@@ -62,8 +62,10 @@ class SiteLocationPageTest extends TestCase
 
     public function test_entity_page_renders_the_published_facts_and_a_parsable_graph(): void
     {
+        // 取本站地址而非写死域名：过滤器的判定依据是「是不是本站」，写死就只在装机那台机器上成立。
+        $selfLink = rtrim((string) config('app.url'), '/').'/locations/other';
         $this->entity('朝阳大悦城店', 'chaoyang-store', [
-            'platforms.same_as' => ['https://www.dianping.com/shop/123', 'https://geoflow.local/locations/other'],
+            'platforms.same_as' => ['https://www.dianping.com/shop/123', $selfLink],
         ]);
 
         $response = $this->get('/locations/chaoyang-store')->assertOk()
@@ -181,7 +183,7 @@ class SiteLocationPageTest extends TestCase
         $this->entity('朝阳大悦城店', 'chaoyang-store');
 
         $html = $this->get('/')->assertOk()->getContent();
-        $this->assertStringContainsString('href="http://geoflow.local/locations"', $html);
+        $this->assertStringContainsString('href="'.rtrim((string) config('app.url'), '/').'/locations"', $html);
         $this->assertSame(0, preg_match('#data-nav-item="locations"[^>]+aria-current#', $html), '首页上门店入口不该标当前页');
 
         $detail = $this->get('/locations/chaoyang-store')->assertOk()->getContent();

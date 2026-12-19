@@ -336,7 +336,7 @@ class AdminLocalEntityTest extends TestCase
             ->get(route('admin.local-entities.show', ['entityId' => $hosted->id]))
             ->assertOk()
             ->assertSee('https://hosted.example.test/locations/hosted-store', false)
-            ->assertDontSee('geoflow.local/locations/hosted-store', false);
+            ->assertDontSee(parse_url((string) config('app.url'), PHP_URL_HOST).'/locations/hosted-store', false);
 
         $this->actingAs($admin, 'admin')
             ->get(route('admin.local-entities.edit', ['entityId' => $entity->id]))
