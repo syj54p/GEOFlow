@@ -112,9 +112,14 @@
 | GEO 知识库（本次补侧栏） | GEO 组 → GEO 知识库 | `app/Models/GeoKnowledge.php`、`app/Services/GeoFlow/GeoKnowledge/GeoKnowledgeService.php`、`app/Http/Controllers/Admin/GeoKnowledgeController.php` | `2026_11_09_500000_create_geo_knowledge_base_table` |
 | 提示词库批量导入 + 策略类提示词 | AI 配置器 | `1e496b9`（导入 yao-open-prompts 29 个模板）、`1097c1e`（`AiPromptController` 支持 strategy 类型）、`scripts/import-yao-prompts.php`、`app/Console/Commands/Provision…` 等 | `2026_11_01_100000_add_geo_rewrite_and_assessment_prompts`、`_125527_add_brand_knowledge_prompt`、`_132533_add_schema_org_geo_prompt` |
 | Skill 集成（对外 API） | — | `app/Services/SkillIntegration/`（SkillManager / BaseSkill / GeoOptimizationSkill / QualityEvaluationSkill / SkillResult）、`app/Http/Controllers/Api/SkillController.php` | 无 |
+| 线下实体主数据 + 站点表层投影（本次新增） | 内容组 → 线下实体（`admin.local-entities.*`） | `app/Models/LocalEntity{,Revision,Confirmation}.php`、`app/Services/LocalEntity/`（LocalEntityService / EntitySurfaceDigest / EntitySchemaProjector / EntityConsistencyAuditor / EntityAuditRunner）、`app/Support/LocalEntity/`、`app/Http/Controllers/Admin/LocalEntityAdminController.php`、`app/Http/Controllers/Site/LocationController.php`、`routes/local_entity.php`（由 `LocalEntityServiceProvider` 自行挂载，不经 `routes/web.php`）；文章 JSON-LD 收敛到 `app/Support/Site/ArticleSchemaPresenter.php`，26 个模板包的 `article.blade.php` 改为调用它 | `2026_12_18_090000_create_local_entities_table` |
 | 多租户/知识库隔离（K1–K7、Phase 1–8） | 站点筛选选择器 | `ced37ed`/`26c1b24`/`9175d71`（`api.tenant` 中间件、检索链路 `visibleTo` 防线）、`700a543`（Admin 站点筛选）、`f3cdbde`（品牌监测数据错标修复） | `2026_11_07_000001_add_site_id_to_personal_access_tokens_table`、`2026_11_08_000001_add_site_id_to_knowledge_bases_table` |
 
-另有 **1 个内容重复度检测**（`app/Services/GeoFlow/ContentSamenessChecker.php`、`ContentSamenessDiagnosisChecker.php`）**只存在于当前工作区、尚未提交**（和爬虫监控 WIP 混在一起），不在上面的统计口径内。
+另有 **1 个内容重复度检测**（`app/Services/GeoFlow/ContentSamenessChecker.php`、`ContentSamenessDiagnosisChecker.php`）**只存在于当前工作区、尚未提交**（和爬虫监控 WIP 混在一起），不在上面的统计口径内。2026-12-19 提交线下实体时，这两份文件与 `tests/Feature/GeoBatchOneUpgradesTest.php` 里夹带的少量改动一并留在工作区未入库——它们的基座是别人在飞的未跟踪文件，拆开提交会把别人的 WIP 卷进来。
+
+两点跟版提醒：
+- 本次模板包路径修复（`SiteThemePackageStorage::relativeFrom()` 同源分段 + 磁盘根 `path('')` 尾部反斜杠）属 fork 侧对上游既有能力的修正，上游代码按 POSIX 假设写分段，合并时**不要**让上游版本覆盖掉它，否则 Windows 上模板包会重新被判非法路径。
+- 上游 `29a6c82` (#184) 的「城市分站」与本次「线下实体 / locations 前台页」是两套并行命名与路由域：`locations` 已加进 `ArticlePermalinkPattern` 的保留段，#184 若引入同名段或同名侧栏模块，合并时需要人工裁决命名，别指望自动合并。
 
 ## 4. 上游新增（fork 缺失，13 个提交）
 
