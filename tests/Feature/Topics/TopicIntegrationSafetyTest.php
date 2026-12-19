@@ -51,11 +51,9 @@ class TopicIntegrationSafetyTest extends TestCase
             'publish_interval' => 3600, 'status' => 'active', 'topic_settings' => ['after' => 'auto_publish'],
         ]);
         $response->assertForbidden();
+        $response->assertJsonPath('error.code', 'forbidden');
+        $response->assertJsonPath('error.details.required_scope', 'articles:publish');
         $this->assertFalse(Task::query()->where('name', 'Topic API scope check')->exists());
-
-        return;
-        $task = Task::query()->where('name', 'Topic API scope check')->firstOrFail();
-        $this->assertFalse($task->status === 'active' && $task->topic_settings['after'] === 'auto_publish' && ! $task->need_review, 'tasks:write token activated autonomous publication without articles:publish');
     }
 
     public function test_token_without_publication_scope_saves_review_topic_and_rejects_explicit_auto_update(): void
