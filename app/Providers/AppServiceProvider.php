@@ -15,6 +15,7 @@ use App\Http\Requests\Admin\AiWorkspace\SendMessageRequest;
 use App\Jobs\GenerateKnowledgeFactBatchJob;
 use App\Jobs\ProcessTitleGenerationBatchJob;
 use App\Models\Admin;
+use App\Models\CrawlerServer;
 use App\Models\KnowledgeFactGenerationRun;
 use App\Models\Topic;
 use App\Models\TopicSourceInvalidation;
@@ -301,6 +302,16 @@ class AppServiceProvider extends ServiceProvider
                     ->by('title-generation-submit:admin:'.$adminId),
                 Limit::perMinute((int) config('geoflow.title_ai_submit_ip_rate_per_minute', 12))
                     ->by('title-generation-submit:ip:'.$request->ip()),
+            ];
+        });
+        RateLimiter::for('crawler-ingest', function (Request $request): array {
+            $server = $request->attributes->get('crawler_server');
+            $serverKey = $server instanceof CrawlerServer ? (string) $server->id : (string) $request->ip();
+            $rate = max(10, (int) config('geoflow.crawler_monitor.ingest_rate_per_minute', 120));
+
+            return [
+                Limit::perMinute($rate)->by('crawler-ingest:server:'.$serverKey),
+                Limit::perMinute($rate * 2)->by('crawler-ingest:ip:'.$request->ip()),
             ];
         });
 

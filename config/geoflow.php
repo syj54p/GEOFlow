@@ -397,4 +397,14 @@ return [
     // 会话空闲超时（秒）
     'session_timeout_seconds' => (int) env('GEOFLOW_SESSION_TIMEOUT', 2592000),
 
+    // 全网外部客户机 AI 爬虫遥测聚合监管配置
+    'crawler_monitor' => [
+        'queue' => trim((string) env('GEOFLOW_CRAWLER_INGEST_QUEUE', 'crawler-ingest')),
+        'raw_retention_days' => max(1, min(90, (int) env('GEOFLOW_CRAWLER_RAW_RETENTION_DAYS', 14))),
+        'ingest_max_batch_events' => max(1, min(5000, (int) env('GEOFLOW_CRAWLER_INGEST_MAX_BATCH_EVENTS', 1000))),
+        'ingest_max_payload_bytes' => max(65536, min(10 * 1024 * 1024, (int) env('GEOFLOW_CRAWLER_INGEST_MAX_PAYLOAD_BYTES', 2 * 1024 * 1024))),
+        'ingest_rate_per_minute' => max(10, min(6000, (int) env('GEOFLOW_CRAWLER_INGEST_RATE_PER_MINUTE', 120))),
+        'stale_server_minutes' => max(1, min(1440, (int) env('GEOFLOW_CRAWLER_STALE_SERVER_MINUTES', 15))),
+    ],
+
 ];

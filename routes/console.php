@@ -229,3 +229,9 @@ Schedule::job(new \App\Jobs\CleanupOldDiagnosisJob())
     ->dailyAt('03:00')
     ->onOneServer()
     ->withoutOverlapping(30);
+
+// AI 爬虫遥测：滚动清理超期原始明细，保留日级聚合表（每天凌晨 3:15）
+Schedule::command('geoflow:prune-crawler-raw-events')
+    ->dailyAt('03:15')
+    ->onOneServer()
+    ->withoutOverlapping(30);

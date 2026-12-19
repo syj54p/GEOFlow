@@ -104,6 +104,7 @@ return [
         'redis:'.trim((string) env('GEOFLOW_AI_QUALITY_BACKFILL_QUEUE', 'ai-quality-backfill')) => 45,
         'redis:'.trim((string) env('GEOFLOW_AI_QUALITY_OPTIMIZATION_QUEUE', 'ai-content-optimization')) => 15,
         'redis:'.trim((string) env('GEOFLOW_AI_QUALITY_OPTIMIZATION_BULK_QUEUE', 'ai-content-optimization-bulk')) => 60,
+        'redis:'.trim((string) env('GEOFLOW_CRAWLER_INGEST_QUEUE', 'crawler-ingest')) => 30,
     ],
 
     /*
@@ -268,6 +269,18 @@ return [
             'tries' => 1,
             'timeout' => max(70, min(940, (int) env('GEOFLOW_AI_QUALITY_OPTIMIZATION_WORKER_TIMEOUT_SECONDS', 900))),
             'force' => true,
+            'nice' => 5,
+        ],
+        'supervisor-crawler-ingest' => [
+            'connection' => 'redis',
+            'queue' => [trim((string) env('GEOFLOW_CRAWLER_INGEST_QUEUE', 'crawler-ingest'))],
+            'balance' => 'simple',
+            'maxProcesses' => max(1, (int) env('GEOFLOW_CRAWLER_INGEST_REPLICAS', 2)),
+            'maxTime' => 3600,
+            'maxJobs' => 500,
+            'memory' => 128,
+            'tries' => 3,
+            'timeout' => 120,
             'nice' => 5,
         ],
     ],

@@ -1,0 +1,19 @@
+/www/wwwlogs/ai_bot_all.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    dateext
+    dateformat -%Y%m%d
+    create 0644 www www
+    sharedscripts
+    postrotate
+        if [ -f /www/server/nginx/logs/nginx.pid ]; then
+            kill -USR1 $(cat /www/server/nginx/logs/nginx.pid)
+        elif [ -f /run/nginx.pid ]; then
+            kill -USR1 $(cat /run/nginx.pid)
+        fi
+    endscript
+}

@@ -17,6 +17,8 @@ use App\Http\Controllers\Api\V1\BrowserDeviceAuthorizationController;
 use App\Http\Controllers\Api\V1\BrowserManualPublicationController;
 use App\Http\Controllers\Api\V1\BrowserSessionController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CrawlerIngestController;
+use App\Http\Controllers\Api\V1\CrawlerMonitorApiController;
 use App\Http\Controllers\Api\V1\GeoDiagnosisController;
 use App\Http\Controllers\Api\V1\JobController;
 use App\Http\Controllers\Api\V1\ManagementOperationController;
@@ -39,6 +41,11 @@ Route::prefix('v1')
         // 公开：管理员登录，返回 API Token（无需 Bearer）
         Route::post('auth/login', [AuthController::class, 'login'])
             ->middleware('throttle:admin-login')->name('api.v1.auth.login');
+
+        // 外部客户生产机 AI 爬虫日志批量接收网关（独立采集 Token 鉴权，不走 Sanctum / api.tenant）
+        Route::post('crawler-telemetry/ingest', [CrawlerIngestController::class, 'ingest'])
+            ->middleware(['api.recovery', 'crawler.ingest_auth', 'throttle:crawler-ingest'])
+            ->name('api.v1.crawler-telemetry.ingest');
 
         Route::middleware(['browser.protocol'])
             ->prefix('browser-operations')
@@ -274,5 +281,43 @@ Route::prefix('v1')
                     ->whereNumber('id')
                     ->name('api.v1.brand-monitor.platforms.update');
             });
+
+            // ── 多租户 API：AI 爬虫监管只读面（api.tenant 强制 site_id 上下文）──
+            Route::middleware(['api.tenant', 'api.scope:crawler-monitor:read'])
+                ->prefix('crawler-monitor')
+                ->name('api.v1.crawler-monitor.')
+                ->group(function (): void {
+                    Route::get('overview', [CrawlerMonitorApiController::class, 'overview'])->name('overview');
+                    Route::get('bots', [CrawlerMonitorApiController::class, 'bots'])->name('bots');
+                    Route::get('top-urls', [CrawlerMonitorApiController::class, 'topUrls'])->name('top-urls');
+                });
+
+            // ── 内部运维管理 API：全网 AI 爬虫聚合总控、服务器资产与站点路由管理 ──
+            Route::middleware(['api.scope:crawler-monitor:manage'])
+                ->prefix('crawler-monitor/admin')
+                ->name('api.v1.crawler-monitor.admin.')
+                ->group(function (): void {
+                    Route::get('overview', [CrawlerMonitorApiController::class, 'adminOverview'])->name('overview');
+                    Route::get('unmatched-hosts', [CrawlerMonitorApiController::class, 'adminUnmatchedHosts'])->name('unmatched-hosts');
+                    Route::get('servers', [CrawlerMonitorApiController::class, 'listServers'])->name('servers.index');
+                    Route::post('servers', [CrawlerMonitorApiController::class, 'storeServer'])->name('servers.store');
+                    Route::patch('servers/{serverId}', [CrawlerMonitorApiController::class, 'updateServer'])
+                        ->whereNumber('serverId')
+                        ->name('servers.update');
+                    Route::post('servers/{serverId}/rotate-token', [CrawlerMonitorApiController::class, 'rotateServerToken'])
+                        ->whereNumber('serverId')
+                        ->name('servers.rotate-token');
+                    Route::get('servers/{serverId}/deployment-bundle', [CrawlerMonitorApiController::class, 'serverDeploymentBundle'])
+                        ->whereNumber('serverId')
+                        ->name('servers.deployment-bundle');
+                    Route::get('sites', [CrawlerMonitorApiController::class, 'listSites'])->name('sites.index');
+                    Route::post('sites', [CrawlerMonitorApiController::class, 'storeSite'])->name('sites.store');
+                    Route::patch('sites/{monitoredSiteId}', [CrawlerMonitorApiController::class, 'updateSite'])
+                        ->whereNumber('monitoredSiteId')
+                        ->name('sites.update');
+                    Route::delete('sites/{monitoredSiteId}', [CrawlerMonitorApiController::class, 'destroySite'])
+                        ->whereNumber('monitoredSiteId')
+                        ->name('sites.destroy');
+                });
         });
     });

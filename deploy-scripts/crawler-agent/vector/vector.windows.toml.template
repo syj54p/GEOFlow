@@ -1,0 +1,41 @@
+data_dir = "__DATA_DIR__"
+
+[sources.nginx_ai_bots]
+type = "file"
+include = ["__LOG_PATH__"]
+read_from = "end"
+ignore_older_secs = 86400
+
+[transforms.parse_ai_bot_json]
+type = "remap"
+inputs = ["nginx_ai_bots"]
+source = '''
+  parsed, err = parse_json(.message)
+  if err != null {
+    abort
+  }
+  . = parsed
+  .server_code = "__SERVER_CODE__"
+'''
+
+[sinks.geoflow_central]
+type = "http"
+inputs = ["parse_ai_bot_json"]
+uri = "__INGEST_ENDPOINT__"
+method = "post"
+compression = "gzip"
+encoding.codec = "json"
+batch.max_events = 500
+batch.timeout_secs = 15
+
+[sinks.geoflow_central.request.headers]
+X-Crawler-Server-Code = "__SERVER_CODE__"
+
+[sinks.geoflow_central.auth]
+strategy = "bearer"
+token = "__INGEST_TOKEN__"
+
+[sinks.geoflow_central.buffer]
+type = "disk"
+max_size = 268435456
+when_full = "drop_newest"

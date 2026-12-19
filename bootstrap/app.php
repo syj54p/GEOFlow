@@ -11,6 +11,7 @@ use App\Http\Middleware\AdminWebLocale;
 use App\Http\Middleware\AssignApiRequestId;
 use App\Http\Middleware\AuthenticateAdminWeb;
 use App\Http\Middleware\AuthenticateApiToken;
+use App\Http\Middleware\AuthenticateCrawlerServer;
 use App\Http\Middleware\EnforceCurrentSiteSurface;
 use App\Http\Middleware\EnsureAdminUiV3Enabled;
 use App\Http\Middleware\EnsureApiScope;
@@ -96,6 +97,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.scope' => EnsureApiScope::class,
             // 解析租户上下文（site_id）：token 绑定优先，Header 校验，fail-closed
             'api.tenant' => ResolveTenant::class,
+            // 客户生产机采集端独立 Token 鉴权（仅允许写入 crawler-telemetry/ingest）
+            'crawler.ingest_auth' => AuthenticateCrawlerServer::class,
             'browser.protocol' => EnsureBrowserOperationsProtocol::class,
             // Blade 后台：管理员会话鉴权（失败跳转 admin.login）
             'admin.auth' => AuthenticateAdminWeb::class,

@@ -239,6 +239,7 @@ class ApiTokenService
             $this->getCliLoginScopes(),
             $this->getBrowserClientScopes(),
             $this->getTenantScopes(),
+            $this->getCrawlerManagementScopes(),
             ManagementScopePolicy::SCOPES,
         )));
     }
@@ -273,7 +274,7 @@ class ApiTokenService
     }
 
     /**
-     * 多租户 API scope（niucloud bridge 诊断 / 品牌监测链路）。
+     * 多租户 API scope（niucloud bridge 诊断 / 品牌监测 / AI 爬虫监管链路）。
      *
      * @return list<string>
      */
@@ -284,6 +285,19 @@ class ApiTokenService
             'geo-diagnosis:write',
             'brand-monitor:read',
             'brand-monitor:write',
+            'crawler-monitor:read',
+        ];
+    }
+
+    /**
+     * AI 爬虫全网聚合运维管理 scope（服务器、站点域名路由、未归属域名排查）。
+     *
+     * @return list<string>
+     */
+    public function getCrawlerManagementScopes(): array
+    {
+        return [
+            'crawler-monitor:manage',
         ];
     }
 
