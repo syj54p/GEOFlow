@@ -145,4 +145,6 @@ return [
     'local_entity_create' => 'Nueva entidad local',
     'local_entity_edit' => 'Editar entidad local',
     'local_entity_detail' => 'Ficha de la entidad',
+    'crawler_monitor' => 'Telemetría de rastreadores IA',
+    'crawler_monitor_unmatched' => 'Dominios sin atribuir',
 ];

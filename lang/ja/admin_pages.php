@@ -145,4 +145,6 @@ return [
     'local_entity_create' => '拠点新規作成',
     'local_entity_edit' => '拠点編集',
     'local_entity_detail' => '拠点プロフィール',
+    'crawler_monitor' => 'AI クローラー計測',
+    'crawler_monitor_unmatched' => '未紐付けドメイン',
 ];

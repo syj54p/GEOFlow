@@ -146,4 +146,6 @@ return [
     'local_entity_create' => 'New local entity',
     'local_entity_edit' => 'Edit local entity',
     'local_entity_detail' => 'Entity profile',
+    'crawler_monitor' => 'AI crawler telemetry',
+    'crawler_monitor_unmatched' => 'Unmatched hosts',
 ];

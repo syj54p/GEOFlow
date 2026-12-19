@@ -145,4 +145,6 @@ return [
     'local_entity_create' => 'Новый локальный объект',
     'local_entity_edit' => 'Изменить локальный объект',
     'local_entity_detail' => 'Карточка объекта',
+    'crawler_monitor' => 'Телеметрия ИИ-краулеров',
+    'crawler_monitor_unmatched' => 'Домены без привязки',
 ];

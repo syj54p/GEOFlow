@@ -192,16 +192,7 @@ final class CrawlerMonitorQueryService
         $staleMinutes = max(1, (int) config('geoflow.crawler_monitor.stale_server_minutes', 15));
         $onlineServers = $servers->filter(static fn (CrawlerServer $s): bool => $s->isOnline($staleMinutes))->count();
 
-        $unmatchedHits = (int) CrawlerEventRaw::query()
-            ->where('is_unmatched', true)
-            ->whereBetween('stat_date', [$range['date_from'], $range['date_to']])
-            ->count();
-
-        $unmatchedHostsCount = (int) CrawlerEventRaw::query()
-            ->where('is_unmatched', true)
-            ->whereBetween('stat_date', [$range['date_from'], $range['date_to']])
-            ->distinct('host')
-            ->count('host');
+        $unmatched = $this->unmatchedSummary($range);
 
         return [
             'range' => $range,
@@ -210,8 +201,8 @@ final class CrawlerMonitorQueryService
                 'servers_online' => $onlineServers,
                 'servers_active' => $servers->where('status', CrawlerServer::STATUS_ACTIVE)->count(),
                 'monitored_sites_total' => CrawlerMonitoredSite::query()->count(),
-                'unmatched_hits' => $unmatchedHits,
-                'unmatched_hosts_count' => $unmatchedHostsCount,
+                'unmatched_hits' => $unmatched['hits'],
+                'unmatched_hosts_count' => $unmatched['hosts'],
             ],
             'summary' => $overview['summary'],
             'categories' => $overview['categories'],
@@ -219,6 +210,28 @@ final class CrawlerMonitorQueryService
             'bots' => $bots,
             'top_urls' => $topUrls,
         ];
+    }
+
+    /**
+     * 未归属隔离桶汇总：命中总数与去重 host 数（后台告警条与列表页共用）。
+     *
+     * @param  array{period: string, date_from: string, date_to: string, days: int}  $range
+     * @return array{hits: int, hosts: int}
+     */
+    public function unmatchedSummary(array $range): array
+    {
+        $hits = (int) CrawlerEventRaw::query()
+            ->where('is_unmatched', true)
+            ->whereBetween('stat_date', [$range['date_from'], $range['date_to']])
+            ->count();
+
+        $hosts = (int) CrawlerEventRaw::query()
+            ->where('is_unmatched', true)
+            ->whereBetween('stat_date', [$range['date_from'], $range['date_to']])
+            ->distinct('host')
+            ->count('host');
+
+        return ['hits' => $hits, 'hosts' => $hosts];
     }
 
     /**
@@ -258,6 +271,40 @@ final class CrawlerMonitorQueryService
             'last_server_id' => $row->last_server_id !== null ? (int) $row->last_server_id : null,
             'last_seen_at' => $row->last_seen_at !== null ? (string) $row->last_seen_at : null,
         ])->all();
+    }
+
+    /**
+     * 被监管站点目录（后台站点筛选器与列表页共用，仅取展示所需列）。
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function monitoredSiteDirectory(): array
+    {
+        return CrawlerMonitoredSite::query()
+            ->orderBy('customer_name')
+            ->orderBy('id')
+            ->get(['id', 'customer_name', 'primary_domain', 'status'])
+            ->map(static fn (CrawlerMonitoredSite $site): array => [
+                'id' => (int) $site->id,
+                'customer_name' => (string) $site->customer_name,
+                'primary_domain' => (string) $site->primary_domain,
+                'status' => (string) $site->status,
+            ])->all();
+    }
+
+    /**
+     * 采集服务器编号 → 名称字典，供未归属列表回显来源节点。
+     *
+     * @return array<int, string>
+     */
+    public function serverDirectory(): array
+    {
+        $directory = [];
+        foreach (CrawlerServer::query()->get(['id', 'name']) as $server) {
+            $directory[(int) $server->id] = (string) $server->name;
+        }
+
+        return $directory;
     }
 
     /**

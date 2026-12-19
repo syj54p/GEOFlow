@@ -144,4 +144,6 @@ return [
     'local_entity_create' => '新建線下實體',
     'local_entity_edit' => '編輯線下實體',
     'local_entity_detail' => '實體檔案',
+    'crawler_monitor' => '全網 AI 爬蟲遙測',
+    'crawler_monitor_unmatched' => '未歸屬域名',
 ];

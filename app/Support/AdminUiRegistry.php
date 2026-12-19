@@ -109,6 +109,11 @@ final class AdminUiRegistry
                 'patterns' => ['admin.geo-verification-reports.*', 'admin.citation-verifications.*'],
                 'recent_tone' => 'blue',
             ],
+            [
+                'key' => 'crawler_monitor', 'group' => 'geo', 'label_key' => 'admin.nav.crawler_monitor',
+                'icon' => 'radar', 'route' => 'admin.crawler-monitor.index', 'protected' => false,
+                'patterns' => ['admin.crawler-monitor.*'], 'recent_tone' => 'violet',
+            ],
         ];
     }
 
@@ -286,6 +291,8 @@ final class AdminUiRegistry
             'admin.geo-verification-reports.show' => ['key' => 'geo_verification_report_detail', 'icon' => 'file-check-2', 'body_heading' => 'content'],
             'admin.citation-verifications.index' => ['key' => 'citation_verifications', 'icon' => 'scan-search', 'body_heading' => 'content'],
             'admin.citation-verifications.show' => ['key' => 'citation_verification_detail', 'icon' => 'file-search', 'body_heading' => 'content'],
+            'admin.crawler-monitor.index' => ['key' => 'crawler_monitor', 'icon' => 'radar', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.unmatched' => ['key' => 'crawler_monitor_unmatched', 'icon' => 'triangle-alert', 'body_heading' => 'hidden'],
 
             'admin.ai.configurator' => ['key' => 'ai_configurator', 'icon' => 'network', 'body_heading' => 'hidden'],
             'admin.ai-models.index' => ['key' => 'ai_models', 'icon' => 'cpu', 'body_heading' => 'hidden'],

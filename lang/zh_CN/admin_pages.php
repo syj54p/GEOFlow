@@ -146,4 +146,6 @@ return [
     'local_entity_create' => '新建线下实体',
     'local_entity_edit' => '编辑线下实体',
     'local_entity_detail' => '实体档案',
+    'crawler_monitor' => '全网 AI 爬虫遥测',
+    'crawler_monitor_unmatched' => '未归属域名',
 ];
