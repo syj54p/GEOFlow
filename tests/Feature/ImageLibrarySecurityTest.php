@@ -137,9 +137,7 @@ class ImageLibrarySecurityTest extends TestCase
             config()->set('database.default', $originalDefault);
             DB::purge('durable_observer');
             DB::purge('durable_primary');
-            if (is_file($databasePath)) {
-                unlink($databasePath);
-            }
+            $this->dropTempDatabase($databasePath);
         }
     }
 
@@ -278,6 +276,10 @@ class ImageLibrarySecurityTest extends TestCase
                 DB::connection('path_primary')->table('images')->insert(['file_path' => $path]);
             });
 
+            // 失败事务留下的句柄状态在不同 sqlite 驱动版本上不一样（8.2 会自行放开，8.3 报
+            // “cannot commit transaction - SQL statements in progress”）。真实部署里的重试
+            // 来自另一个请求的干净连接，这里也必须换新句柄，否则断的是驱动时序而不是互斥语义。
+            DB::purge('path_observer');
             config()->set('database.default', 'path_observer');
             $this->assertSame(0, (new ManagedImageFileService)->cleanupUnreferenced([$path]));
             Storage::disk('public')->assertExists($diskPath);
@@ -289,9 +291,7 @@ class ImageLibrarySecurityTest extends TestCase
             config()->set('database.default', $originalDefault);
             DB::purge('path_observer');
             DB::purge('path_primary');
-            if (is_file($databasePath)) {
-                unlink($databasePath);
-            }
+            $this->dropTempDatabase($databasePath);
         }
     }
 
@@ -856,9 +856,7 @@ class ImageLibrarySecurityTest extends TestCase
             }
             config()->set('database.default', $originalDefault);
             DB::purge('coordination_upgrade');
-            if (is_file($databasePath)) {
-                unlink($databasePath);
-            }
+            $this->dropTempDatabase($databasePath);
         }
     }
 
@@ -1936,6 +1934,28 @@ class ImageLibrarySecurityTest extends TestCase
             'used_count' => 0,
             'usage_count' => 0,
         ]);
+    }
+
+    /**
+     * Windows 上 sqlite 句柄可能晚于 DB::purge() 释放，立刻删文件会抛
+     * "Resource temporarily unavailable"，把用例红在操作系统时序上。
+     */
+    private function dropTempDatabase(string $path): void
+    {
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            if (! is_file($path)) {
+                return;
+            }
+            try {
+                unlink($path);
+
+                return;
+            } catch (\Throwable) {
+                usleep(50_000);
+            }
+        }
+
+        $this->fail('临时数据库句柄未释放，文件仍留在 '.$path);
     }
 
     private function materialsToken(): string
