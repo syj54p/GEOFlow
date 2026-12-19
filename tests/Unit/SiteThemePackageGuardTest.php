@@ -521,18 +521,101 @@ class SiteThemePackageGuardTest extends TestCase
         ];
     }
 
+    public function test_relative_from_returns_package_contract_slashes_for_every_root_style(): void
+    {
+        $storage = app(SiteThemePackageStorage::class);
+
+        // 迭代器与 base_path()/resource_path() 在 Windows 上混用两种分隔符，清单键必须只剩正斜杠。
+        $this->assertSame(
+            'partials/header.blade.php',
+            $storage->relativeFrom('D:\\wwwroot\\GEOFlow\\resources\\views\\theme\\fixture-theme', 'D:\\wwwroot\\GEOFlow\\resources\\views\\theme\\fixture-theme\\partials\\header.blade.php'),
+        );
+        $this->assertSame(
+            'article.blade.php',
+            $storage->relativeFrom('D:\\wwwroot\\GEOFlow\\resources/views/site', 'D:\\wwwroot\\GEOFlow\\resources\\views\\site\\article.blade.php'),
+        );
+        $this->assertSame('version.json', $storage->relativeFrom('/var/www/geoflow/', '/var/www/geoflow/version.json'));
+
+        foreach ([
+            '同前缀兄弟目录' => '/var/www/geoflow-legacy',
+            '越出根目录' => '/var/www/other',
+            '根写成了文件本身' => '/var/www/geoflow/version.json',
+        ] as $case => $root) {
+            try {
+                $storage->relativeFrom($root, '/var/www/geoflow/version.json');
+                $this->fail($case.' 被当成了目录内相对路径');
+            } catch (RuntimeException $exception) {
+                $this->assertSame(__('admin.theme_packages.error.invalid_path'), $exception->getMessage());
+            }
+        }
+    }
+
     public function test_storage_path_chain_and_cleanup_reject_symlink_root_without_touching_target(): void
     {
         $target = Storage::disk('local')->path('outside');
+        $link = Storage::disk('local')->path('geoflow-site-themes');
         mkdir($target);
         file_put_contents($target.'/keep.txt', 'keep');
-        symlink($target, Storage::disk('local')->path('geoflow-site-themes'));
-        try {
-            app(SiteThemePackageStorage::class)->directory('uploads/1/'.str_repeat('a', 40));
-            $this->fail('Storage followed a symlink.');
-        } catch (RuntimeException) {
-            $this->addToAssertionCount(1);
+        // 没有符号链接权限（Windows 未开开发者模式）不是安全缺陷，跳过而不是判红。
+        if (! @symlink($target, $link)) {
+            $this->removePackageRootLink($link, $target);
+            $this->markTestSkipped('此环境无法创建符号链接');
         }
-        $this->assertSame('keep', file_get_contents($target.'/keep.txt'));
+        try {
+            try {
+                app(SiteThemePackageStorage::class)->directory('uploads/1/'.str_repeat('a', 40));
+                $this->fail('Storage followed a symlink.');
+            } catch (RuntimeException) {
+                $this->addToAssertionCount(1);
+            }
+            $this->assertSame('keep', file_get_contents($target.'/keep.txt'));
+        } finally {
+            // Storage::fake 每个用例只 cleanDirectory 一次，而 Windows 的目录链接它摘不掉：残留会把之后每个进程、
+            // 每个模板包用例都判成非法路径（实测关掉本清理后，下一套件 33 例里 29 错 2 败）。断言失败也要摘。
+            $this->removePackageRootLink($link, $target);
+        }
+    }
+
+    public function test_cleanup_deletes_a_nested_directory_link_instead_of_following_it(): void
+    {
+        $storage = app(SiteThemePackageStorage::class);
+        $target = Storage::disk('local')->path('outside-nested');
+        $relative = 'staging/'.str_repeat('b', 40);
+        $storage->exclusiveDirectory($relative);
+        mkdir($target);
+        file_put_contents($target.'/keep.txt', 'keep');
+        $link = $storage->path($relative).'/link';
+        if (! @symlink($target, $link)) {
+            $this->removeOutsideDir($target);
+            $this->markTestSkipped('此环境无法创建符号链接');
+        }
+
+        try {
+            $storage->delete($relative);
+
+            $this->assertSame('keep', file_get_contents($target.'/keep.txt'), '清理跟进了链接目标');
+            $this->assertFalse(is_dir($storage->path($relative)), '暂存目录没删掉');
+        } finally {
+            $this->removeOutsideDir($target);
+        }
+    }
+
+    /**
+     * Windows 上指向目录的符号链接只能用 rmdir() 摘掉，unlink() 会直接返回 false。
+     */
+    private function removePackageRootLink(string $link, string $target): void
+    {
+        if (is_link($link)) {
+            @unlink($link);
+            @rmdir($link);
+            $this->assertFalse(is_link($link), '符号链接没摘掉，会污染后续所有模板包用例');
+        }
+        $this->removeOutsideDir($target);
+    }
+
+    private function removeOutsideDir(string $target): void
+    {
+        @unlink($target.'/keep.txt');
+        @rmdir($target);
     }
 }

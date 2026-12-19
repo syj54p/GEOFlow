@@ -174,7 +174,7 @@ final class ThemeRevisionStorage
         sort($files);
         $hashes = [];
         foreach ($files as $file) {
-            $hashes[substr($file, strlen(base_path()) + 1)] = hash_file('sha256', $file);
+            $hashes[$this->storage->relativeFrom(base_path(), $file)] = hash_file('sha256', $file);
         }
 
         return ['core_build' => hash('sha256', json_encode($hashes, JSON_THROW_ON_ERROR)), 'files' => $hashes];

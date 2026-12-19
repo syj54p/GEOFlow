@@ -543,9 +543,29 @@ class SiteThemePackageServiceTest extends TestCase
     public function test_repository_empty_reads_do_not_create_directories(): void
     {
         $repository = app(InstalledSiteThemeRepository::class);
+        $root = Storage::disk('local')->path('geoflow-site-themes');
+        // 同一进程里前面的用例会真实安装主题，根目录早已存在；把「不存在」当结论就是把断言交给用例顺序。
+        // 自己清场后这条闸才必然生效：空读取一律不许建目录。
+        Storage::disk('local')->deleteDirectory('geoflow-site-themes');
+        clearstatcache(true, $root);
+        $this->assertDirectoryDoesNotExist($root);
+
         $this->assertSame([], $repository->all());
         $this->assertNull($repository->find('unknown-theme'));
-        $this->assertDirectoryDoesNotExist(Storage::disk('local')->path('geoflow-site-themes'));
+
+        clearstatcache(true, $root);
+        $this->assertDirectoryDoesNotExist($root, '空读取把主题根目录创建出来了');
+    }
+
+    /**
+     * 包内路径必须保持单层分隔：磁盘根目录在 Windows 上带尾部分隔符，
+     * 拼进相对路径就出现空段，随后的链校验会把整棵合法目录判成「不允许的路径」。
+     */
+    public function test_package_path_keeps_exactly_one_separator_between_root_and_relative(): void
+    {
+        $path = app(SiteThemePackageStorage::class)->path('uploads');
+        $this->assertStringNotContainsString('//', str_replace('\\', '/', $path), '根目录尾部分隔符没有被裁掉');
+        $this->assertStringEndsWith('/geoflow-site-themes/uploads', str_replace('\\', '/', $path));
     }
 
     public function test_token_lock_blocks_install_and_cleanup_skips_in_flight_directory(): void
@@ -578,6 +598,7 @@ class SiteThemePackageServiceTest extends TestCase
         $service = app(SiteThemePackageService::class);
         $report = $service->inspect(ThemePackageFixture::archive(ThemePackageFixture::files()), 8);
         $storage = app(SiteThemePackageStorage::class);
+        $stagingBefore = glob($storage->path('staging').'/*') ?: [];
         $path = $storage->path('locks/'.hash('sha256', 'theme:fixture-theme').'.lock');
         $lock = fopen($path, 'c+b');
         flock($lock, LOCK_EX);
@@ -588,7 +609,7 @@ class SiteThemePackageServiceTest extends TestCase
             } catch (RuntimeException $exception) {
                 $this->assertSame(__('admin.theme_packages.error.busy'), $exception->getMessage());
             }
-            $this->assertSame([], glob($storage->path('staging').'/*'));
+            $this->assertSame($stagingBefore, glob($storage->path('staging').'/*') ?: [], '安装失败没有清掉本次的暂存目录');
             $this->assertNull(app(InstalledSiteThemeRepository::class)->find('fixture-theme'));
         } finally {
             flock($lock, LOCK_UN);

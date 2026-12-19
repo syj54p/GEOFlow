@@ -230,7 +230,7 @@ final class ThemeWorkspaceService
                     if ($file->isDir()) {
                         continue;
                     }
-                    $path = substr($file->getPathname(), strlen($root) + 1);
+                    $path = $this->revisions->storage->relativeFrom($root, $file->getPathname());
                     $this->revisions->validatePath($path, $theme);
                     $contents[$path] = $this->revisions->read($file->getPathname(), $this->guard->fileLimit($path));
                     if (count($contents) > $this->guard->limit('max_files') || array_sum(array_map('strlen', $contents)) > $this->guard->limit('max_total_bytes')) {
@@ -244,7 +244,7 @@ final class ThemeWorkspaceService
             if ($file->isDir() || ! str_ends_with($file->getPathname(), '.blade.php')) {
                 continue;
             }
-            $path = 'resources/views/site/'.substr($file->getPathname(), strlen(resource_path('views/site')) + 1);
+            $path = 'resources/views/site/'.$this->revisions->storage->relativeFrom(resource_path('views/site'), $file->getPathname());
             $contents[$path] = $this->revisions->read($file->getPathname(), $this->guard->fileLimit($path));
             if (count($contents) > $this->guard->limit('max_files') || array_sum(array_map('strlen', $contents)) > $this->guard->limit('max_total_bytes')) {
                 throw new ApiException('theme_limit_exceeded', '主题及回退页面超过工作区配额', 422);

@@ -352,7 +352,7 @@ final class SiteThemePackageService
                 }
                 $sourcePath = $item->getPathname();
                 $this->storage->regular($sourcePath);
-                $path = $prefix.'/'.substr($sourcePath, strlen($directory) + 1);
+                $path = $prefix.'/'.$this->storage->relativeFrom($directory, $sourcePath);
                 $this->guard->filePath($path, $id);
                 if (isset($folded[strtolower($path)])) {
                     $this->storage->fail('duplicate_path');

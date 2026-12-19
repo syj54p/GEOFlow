@@ -19,12 +19,32 @@ final class SiteThemePackageStorage
     public function path(string $relative): string
     {
         $this->relative($relative);
-        $root = rtrim(Storage::disk('local')->path(''), '/');
+        // Windows 上 Flysystem 的 local root 末尾带反斜杠，只 rtrim('/') 会留下一个空段，
+        // 让下面合法的链校验把整棵目录判成非法路径。
+        $root = rtrim(Storage::disk('local')->path(''), '/\\');
         $this->assertChain($root, false);
         $path = $root.'/'.self::ROOT.'/'.$relative;
         $this->assertChain($path, false);
 
         return $path;
+    }
+
+    /**
+     * 把文件系统迭代器给出的绝对路径换算成包内清单口径的相对路径。
+     *
+     * Windows 的迭代器与 resource_path()/base_path() 混用反斜杠，而清单键、路径守卫和
+     * core_build 指纹一律以正斜杠分段；不归一就会写出「resources\views\theme\...」这类键
+     * ——既过不了守卫，也会让 Linux 侧算出的同一主题指纹永远对不上。
+     */
+    public function relativeFrom(string $root, string $absolute): string
+    {
+        $root = rtrim(str_replace('\\', '/', $root), '/');
+        $absolute = str_replace('\\', '/', $absolute);
+        if (! str_starts_with($absolute, $root.'/')) {
+            $this->fail('invalid_path');
+        }
+
+        return substr($absolute, strlen($root) + 1);
     }
 
     public function directory(string $relative): string
@@ -158,6 +178,14 @@ final class SiteThemePackageStorage
             if ($stat === false) {
                 $this->fail('storage_failed');
             }
+            if (($stat['mode'] & 0170000) === 0120000) {
+                // 与 deleteTree 同因：Windows 的 unlink() 摘不掉指向目录的链接，两条分支都不跟随目标。
+                if (! (@unlink($entry) || @rmdir($entry))) {
+                    $this->fail('storage_failed');
+                }
+
+                return 0;
+            }
             if (($stat['mode'] & 0170000) === 0040000) {
                 $entries = @scandir($entry);
                 if ($entries === false) {
@@ -245,15 +273,21 @@ final class SiteThemePackageStorage
 
     private function assertChain(string $absolute, bool $create): void
     {
-        if (! str_starts_with($absolute, '/')) {
+        // 绝对路径判定必须跨平台：Windows 上 storage_path() 以「D:\」开头，只认前导斜杠会让
+        // 每一次模板包读写都误判成非法路径（本机整条链路因此跑不起来，Linux 侧行为不变）。
+        $normalized = str_replace('\\', '/', $absolute);
+        $drive = preg_match('#^[A-Za-z]:/#', $normalized) === 1 ? substr($normalized, 0, 3) : '';
+        if ($drive === '' && ! str_starts_with($normalized, '/')) {
             $this->fail('invalid_path');
         }
-        $current = '';
-        foreach (explode('/', ltrim($absolute, '/')) as $part) {
+
+        $current = $drive !== '' ? rtrim($drive, '/').'/' : '/';
+        $parts = explode('/', $drive !== '' ? substr($normalized, 3) : ltrim($normalized, '/'));
+        foreach ($parts as $part) {
             if ($part === '' || $part === '.' || $part === '..') {
                 $this->fail('invalid_path');
             }
-            $current .= '/'.$part;
+            $current = rtrim($current, '/').'/'.$part;
             $stat = @lstat($current);
             if ($stat === false) {
                 if (! $create) {
@@ -264,7 +298,7 @@ final class SiteThemePackageStorage
                 }
                 $stat = @lstat($current);
             }
-            if ($stat === false || is_link($current) || ($current !== $absolute && ($stat['mode'] & 0170000) !== 0040000)) {
+            if ($stat === false || is_link($current) || ($current !== $normalized && ($stat['mode'] & 0170000) !== 0040000)) {
                 $this->fail('invalid_path');
             }
         }
@@ -276,7 +310,16 @@ final class SiteThemePackageStorage
         if ($stat === false) {
             return;
         }
-        if (($stat['mode'] & 0170000) === 0040000 && ! is_link($path)) {
+        if (is_link($path)) {
+            // Windows 的 unlink() 摘不掉指向目录的符号链接（直接返回 false），只能靠 rmdir() 删链接本身；
+            // 两条分支都只作用于链接，绝不跟随目标，否则清理会把外部目录一起端掉。
+            if (! (@unlink($path) || @rmdir($path))) {
+                $this->fail('storage_failed');
+            }
+
+            return;
+        }
+        if (($stat['mode'] & 0170000) === 0040000) {
             foreach (scandir($path) ?: [] as $entry) {
                 if ($entry !== '.' && $entry !== '..') {
                     $this->deleteTree($path.'/'.$entry);

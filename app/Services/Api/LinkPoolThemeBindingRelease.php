@@ -271,7 +271,7 @@ final class LinkPoolThemeBindingRelease
                 }
                 foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)) as $file) {
                     if ($file->isFile()) {
-                        $sourcePaths[] = substr($file->getPathname(), strlen(base_path()) + 1);
+                        $sourcePaths[] = $this->revisions->storage->relativeFrom(base_path(), $file->getPathname());
                     }
                 }
             }
