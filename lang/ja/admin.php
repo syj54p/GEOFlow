@@ -109,6 +109,7 @@ return array_replace_recursive($base, [
         'geo_inflow' => 'GEO 閉ループ',
         'content_templates' => 'コンテンツテンプレート',
         'geo_knowledge' => 'GEO ナレッジベース',
+        'local_entities' => '拠点情報',
         'geo_verification' => 'GEO 検証',
     ],
     'ai_models' => [

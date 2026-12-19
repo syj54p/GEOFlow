@@ -141,4 +141,8 @@ return [
     'citation_verifications' => 'Верификация цитат',
     'citation_verification_detail' => 'Верификация цитат: сведения',
     'not_found' => 'Страница не найдена',
+    'local_entities' => 'Локальные объекты',
+    'local_entity_create' => 'Новый локальный объект',
+    'local_entity_edit' => 'Изменить локальный объект',
+    'local_entity_detail' => 'Карточка объекта',
 ];

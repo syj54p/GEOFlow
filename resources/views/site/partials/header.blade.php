@@ -43,7 +43,13 @@
                     </div>
                 </div>
 
-                @include('site.partials.topic-navigation')
+                @include('site.partials.topic-navigation', ['locationsInPartial' => false])
+                @if(!empty($hasLocationNav))
+                    <a href="{{ route('site.locations') }}" data-nav-item="locations" class="flex items-center text-sm font-medium {{ request()->routeIs('site.locations') || request()->routeIs('site.locations.show') ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900' }}" @if(request()->routeIs('site.locations') || request()->routeIs('site.locations.show')) aria-current="page" @endif>
+                        <i data-lucide="map-pin" class="w-4 h-4 mr-1"></i>
+                        {{ __('site.locations.title') }}
+                    </a>
+                @endif
                 <a href="{{ route('site.about') }}" class="flex items-center text-sm font-medium {{ request()->routeIs('site.about') ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900' }}">
                     <i data-lucide="info" class="w-4 h-4 mr-1"></i>
                     关于
@@ -77,7 +83,13 @@
                         </a>
                     @endforeach
                 </div>
-                @include('site.partials.topic-navigation')
+                @include('site.partials.topic-navigation', ['locationsInPartial' => false])
+                @if(!empty($hasLocationNav))
+                    <a href="{{ route('site.locations') }}" data-nav-item="locations" class="mobile-nav-link flex items-center text-sm font-medium {{ request()->routeIs('site.locations') || request()->routeIs('site.locations.show') ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900' }}" @if(request()->routeIs('site.locations') || request()->routeIs('site.locations.show')) aria-current="page" @endif>
+                        <i data-lucide="map-pin" class="w-4 h-4 mr-3"></i>
+                        {{ __('site.locations.title') }}
+                    </a>
+                @endif
                 <a href="{{ route('site.about') }}" class="mobile-nav-link flex items-center text-sm font-medium {{ request()->routeIs('site.about') ? 'text-gray-900' : 'text-gray-600 hover:text-gray-900' }}">
                     <i data-lucide="info" class="w-4 h-4 mr-3"></i>
                     关于

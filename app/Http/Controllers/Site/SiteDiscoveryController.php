@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\HostedSiteProfile;
+use App\Models\LocalEntity;
 use App\Models\Topic;
+use App\Services\LocalEntity\EntitySurfaceDigest;
 use App\Services\Site\ArticlePermalinkService;
 use App\Services\Site\SitemapManifest;
 use App\Services\Site\SiteScopedArticleQuery;
@@ -38,10 +40,20 @@ final class SiteDiscoveryController extends Controller
 
     public function robots(): Response
     {
+        $settings = SiteSettingsBag::all();
+        $aiPolicy = [];
+        if (array_key_exists('ai_allow_search_bots', $settings)) {
+            $aiPolicy['allow_search_bots'] = filter_var($settings['ai_allow_search_bots'], FILTER_VALIDATE_BOOLEAN);
+        }
+        if (array_key_exists('ai_allow_training_bots', $settings)) {
+            $aiPolicy['allow_training_bots'] = filter_var($settings['ai_allow_training_bots'], FILTER_VALIDATE_BOOLEAN);
+        }
+
         return response(RobotsPolicy::render(
             $this->indexingAllowed(),
             $this->urls->sitemap(),
             $this->urls->sitemapText(),
+            $aiPolicy,
         ), 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Cache-Control' => 'no-cache, private',
@@ -50,35 +62,83 @@ final class SiteDiscoveryController extends Controller
 
     public function llms(): Response
     {
+        return $this->renderLlmsDocument(fullArchive: false);
+    }
+
+    public function llmsFull(): Response
+    {
+        return $this->renderLlmsDocument(fullArchive: true);
+    }
+
+    private function renderLlmsDocument(bool $fullArchive): Response
+    {
         $settings = SiteSettingsBag::all();
         $siteName = $this->textMapLine((string) ($settings['site_name'] ?? config('geoflow.site_name', config('app.name'))));
+        $resolvedSiteName = $siteName !== '' ? $siteName : 'GEOFlow Site';
         $description = $this->textMapLine((string) ($settings['site_description'] ?? config('geoflow.site_description', '')));
+        $homeUrl = $this->urls->home();
+        $aboutUrl = $this->urls->about();
+
+        // 线下实体走统一摘要口径：与门店页、sitemap、生成提示词读同一份已发布快照。
+        $offlineLines = $this->offlineEntityLines($fullArchive);
+
         $lines = [
-            '# '.($siteName !== '' ? $siteName : 'GEOFlow Site'),
+            '# '.$resolvedSiteName,
             '',
+            '> '.($description !== ''
+                ? $description.' Canonical domain: '.$homeUrl
+                : 'Official knowledge and editorial index for '.$resolvedSiteName.' ('.$homeUrl.').'),
+            '',
+            '## Site',
+            '',
+            '- [Home]('.$homeUrl.'): The public site homepage and latest editorial overview.',
+            '- [About]('.$aboutUrl.'): Canonical organization profile, editorial scope, and contact details.',
+            '- [XML Sitemap]('.$this->urls->sitemap().'): Canonical URLs and verified last modification timestamps for search engines.',
+            '- [Text Sitemap]('.$this->urls->sitemapText().'): One canonical URL per line for simple sitemap consumers.',
         ];
 
-        if ($description !== '') {
-            $lines[] = '> '.$description;
-            $lines[] = '';
+        if ($offlineLines !== []) {
+            $lines[] = '- [Locations]('.$this->urls->url('/locations').'): Offline store and factory profiles with verified NAP facts.';
+        }
+        $lines[] = '';
+
+        $articleLimit = $fullArchive ? 200 : 30;
+        $topicLimit = $fullArchive ? 200 : 20;
+        $byteBudget = $fullArchive ? 262144 : 14800;
+
+        if ($this->indexingAllowed()) {
+            $topics = app(TopicReadModel::class)->all($this->topicSiteKey(), [], $topicLimit);
+            if ($topics->isNotEmpty()) {
+                $lines[] = '## Topics';
+                $lines[] = '';
+                foreach ($topics as $topic) {
+                    $topicDesc = $this->textMapLine(app(TopicReadModel::class)->description($topic));
+                    $candidate = '- ['.$this->textMapLinkLabel($topic['title']).']('.$topic['url'].'): '
+                        .($topicDesc !== '' ? $topicDesc : 'Curated topic hub.')
+                        .(! empty($topic['modified_at']) ? ' Updated: '.$topic['modified_at'] : '');
+                    if (! $fullArchive && strlen(implode("\n", $lines)) + strlen($candidate) > $byteBudget - 2200) {
+                        break;
+                    }
+                    $lines[] = $candidate;
+                }
+                $lines[] = '';
+            }
         }
 
-        $lines[] = '## Site';
-        $lines[] = '';
-        $lines[] = '- [Home]('.$this->urls->home().'): The public site homepage.';
-        $lines[] = '- [XML Sitemap]('.$this->urls->sitemap().'): Canonical URLs and verified last modification timestamps for search engines.';
-        $lines[] = '- [Text Sitemap]('.$this->urls->sitemapText().'): One canonical URL per line for simple sitemap consumers.';
-        $lines[] = '';
         $lines[] = '## Articles';
         $lines[] = '';
 
         if (! $this->indexingAllowed()) {
             $lines[] = 'No articles are currently available for indexing.';
         } else {
-            $articles = $this->withPermalinkRelations($this->siteArticles->query())
+            $articlesQuery = $this->withPermalinkRelations($this->siteArticles->query());
+            if (! $fullArchive && Schema::hasColumn('articles', 'is_featured')) {
+                $articlesQuery->orderByDesc('is_featured');
+            }
+            $articles = $articlesQuery
                 ->orderByDesc('published_at')
                 ->orderByDesc('id')
-                ->limit(200)
+                ->limit($articleLimit)
                 ->get(['id', 'title', 'slug', 'excerpt', 'meta_description', 'content', 'category_id', 'created_at', 'published_at', 'updated_at']);
 
             if ($articles->isEmpty()) {
@@ -88,7 +148,7 @@ final class SiteDiscoveryController extends Controller
                     $title = $this->textMapLine((string) $article->title);
                     $summary = $this->textMapLine((string) ($article->excerpt ?: $article->meta_description));
                     if ($summary === '') {
-                        $summary = $this->textMapLine(ArticleHtmlPresenter::cardSummary($article, 180));
+                        $summary = $this->textMapLine(ArticleHtmlPresenter::cardSummary($article, 160));
                     }
 
                     $notes = array_values(array_filter([
@@ -100,24 +160,81 @@ final class SiteDiscoveryController extends Controller
                     if ($notes !== []) {
                         $line .= ': '.implode(' ', $notes);
                     }
+                    if (! $fullArchive && strlen(implode("\n", $lines)) + strlen($line) > $byteBudget - 900) {
+                        break;
+                    }
                     $lines[] = $line;
                 }
             }
         }
 
-        if ($this->indexingAllowed()) {
-            $topics = app(TopicReadModel::class)->all($this->topicSiteKey(), [], 200);
-            if ($topics->isNotEmpty()) {
-                $lines[] = '';
-                $lines[] = '## Topics';
-                $lines[] = '';
-                foreach ($topics as $topic) {
-                    $lines[] = '- ['.$this->textMapLinkLabel($topic['title']).']('.$topic['url'].'): '.$this->textMapLine(app(TopicReadModel::class)->description($topic)).' Updated: '.($topic['modified_at'] ?? '');
+        $lines[] = '';
+        $lines[] = '## About / Canonical Entity';
+        $lines[] = '';
+        $lines[] = '- [Canonical Entity Home]('.$aboutUrl.'): Official entity profile for '.$resolvedSiteName.' ('.$homeUrl.').';
+        $contactEmail = trim((string) ($settings['contact_email'] ?? ''));
+        if ($contactEmail !== '') {
+            $lines[] = '- Contact: '.$this->textMapLine($contactEmail);
+        }
+
+        if ($offlineLines !== []) {
+            $lines[] = '';
+            $lines[] = '## Offline Locations';
+            $lines[] = '';
+            $lines[] = 'Curated from published store/factory profiles. Each linked page is the authoritative record for its NAP facts.';
+            foreach ($offlineLines as $line) {
+                if (! $fullArchive && strlen(implode("\n", $lines)) + strlen($line) > $byteBudget - 600) {
+                    break;
                 }
+                $lines[] = $line;
             }
         }
 
-        return $this->textResponse(array_values(array_unique($lines)));
+        if (! $fullArchive) {
+            $lines[] = '';
+            $lines[] = '## Optional';
+            $lines[] = '';
+            $lines[] = '- [Full Archive Index]('.$this->urls->llmsFull().'): Complete machine-readable archive of published articles and topic hubs.';
+        }
+
+        return $this->textResponse($this->deduplicateContentLines($lines));
+    }
+
+    /**
+     * llms.txt 的线下实体段。与门店页、sitemap、正文生成提示词共用同一份已发布快照口径，
+     * 避免「页面更新了、喂给引擎和模型的资料还是旧的」。
+     *
+     * @return list<string>
+     */
+    private function offlineEntityLines(bool $fullArchive): array
+    {
+        if (! Schema::hasTable('local_entities') || ! $this->indexingAllowed()) {
+            return [];
+        }
+
+        return app(EntitySurfaceDigest::class)->llmsLines(
+            (int) ($this->currentSite->profileId() ?? 0),
+            fn (LocalEntity $entity): string => $this->urls->url('/locations/'.$entity->slug),
+            $fullArchive ? 40 : 6,
+        );
+    }
+
+    /**
+     * 已发布实体页的 sitemap 条目（受内联限额约束）。
+     *
+     * @return list<array{loc:string, lastmod:?string}>
+     */
+    private function offlineEntities(int $limit = 2000): array
+    {
+        if (! Schema::hasTable('local_entities') || ! $this->indexingAllowed()) {
+            return [];
+        }
+
+        return app(EntitySurfaceDigest::class)->sitemapEntries(
+            (int) ($this->currentSite->profileId() ?? 0),
+            fn (LocalEntity $entity): string => $this->urls->url('/locations/'.$entity->slug),
+            $limit,
+        );
     }
 
     public function sitemapText(): Response
@@ -141,6 +258,14 @@ final class SiteDiscoveryController extends Controller
             }
         }
 
+        $locations = $this->offlineEntities();
+        if ($locations !== []) {
+            $lines[] = $this->urls->url('/locations');
+            foreach ($locations as $location) {
+                $lines[] = $location['loc'];
+            }
+        }
+
         return $this->textResponse(array_values(array_unique($lines)));
     }
 
@@ -153,9 +278,10 @@ final class SiteDiscoveryController extends Controller
         }
 
         $urls = [];
+        $locations = $this->offlineEntities();
         if ($this->indexingAllowed()) {
             $articleCount = $this->siteArticles->query()->count();
-            if ($articleCount + 1 + $this->topicUrlCount() > $this->primarySitemapInlineLimit()) {
+            if ($articleCount + 1 + $this->topicUrlCount() + count($locations) > $this->primarySitemapInlineLimit()) {
                 return $this->sitemapIndex($articleCount);
             }
 
@@ -179,6 +305,13 @@ final class SiteDiscoveryController extends Controller
                 $urls[] = ['loc' => $topic['url'], 'lastmod' => $topic['modified_at']];
             }if ($this->topicUrlCount() > 0) {
                 $urls[] = ['loc' => $this->urls->topics(), 'lastmod' => null];
+            }
+        }
+
+        if ($locations !== []) {
+            $urls[] = ['loc' => $this->urls->url('/locations'), 'lastmod' => null];
+            foreach ($locations as $location) {
+                $urls[] = $location;
             }
         }
 
@@ -327,6 +460,14 @@ final class SiteDiscoveryController extends Controller
                 }
             }
         }
+        // 实体页独立成一份 sitemap：分片清单只覆盖文章，托管站走索引路径时否则会漏掉门店页。
+        if ($this->offlineEntities(1) !== []) {
+            $body .= '  <sitemap><loc>'.htmlspecialchars(
+                $this->urls->url('/sitemaps/locations.xml'),
+                ENT_XML1 | ENT_QUOTES,
+                'UTF-8'
+            ).'</loc></sitemap>'."\n";
+        }
         $body .= '</sitemapindex>'."\n";
 
         return response($body, 200, [
@@ -423,6 +564,29 @@ final class SiteDiscoveryController extends Controller
         $value = preg_replace('/\s+/u', ' ', $value);
 
         return trim(is_string($value) ? $value : '');
+    }
+
+    /**
+     * 仅对非空链接行去重，保留空行与重复的二级节间结构，避免破坏 Markdown 段落。
+     *
+     * @param  list<string>  $lines
+     * @return list<string>
+     */
+    private function deduplicateContentLines(array $lines): array
+    {
+        $seenLinks = [];
+        $result = [];
+        foreach ($lines as $line) {
+            if (str_starts_with($line, '- [')) {
+                if (isset($seenLinks[$line])) {
+                    continue;
+                }
+                $seenLinks[$line] = true;
+            }
+            $result[] = $line;
+        }
+
+        return $result;
     }
 
     private function textMapLinkLabel(string $value): string

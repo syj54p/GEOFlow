@@ -109,6 +109,7 @@ return array_replace_recursive($base, [
         'geo_inflow' => 'Замкнутый цикл GEO',
         'content_templates' => 'Шаблоны контента',
         'geo_knowledge' => 'База знаний GEO',
+        'local_entities' => 'Локальные объекты',
         'geo_verification' => 'Верификация GEO',
     ],
     'ai_models' => [

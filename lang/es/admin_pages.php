@@ -141,4 +141,8 @@ return [
     'citation_verifications' => 'Verificación de citas',
     'citation_verification_detail' => 'Detalles de la verificación de citas',
     'not_found' => 'Página no encontrada',
+    'local_entities' => 'Entidades locales',
+    'local_entity_create' => 'Nueva entidad local',
+    'local_entity_edit' => 'Editar entidad local',
+    'local_entity_detail' => 'Ficha de la entidad',
 ];

@@ -1,6 +1,17 @@
 @extends('theme.apple_support_clone.layout')
 
 @push('head')
+    @php
+        $articleSchema = \App\Support\Site\ArticleSchemaPresenter::for(
+            $article,
+            (string) $siteTitle,
+            (string) $siteDescription,
+            (string) $pageDescription,
+            $tags,
+            'NewsArticle',
+        );
+    @endphp
+    <x-json-ld :data="$articleSchema" />
 @endpush
 
 @section('theme_content')

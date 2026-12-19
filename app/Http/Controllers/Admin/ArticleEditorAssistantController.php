@@ -6,6 +6,7 @@ use App\Exceptions\AiModelAccessException;
 use App\Exceptions\AiModelRuntimeEligibilityException;
 use App\Http\Controllers\Controller;
 use App\Models\KnowledgeBase;
+use App\Models\LocalEntity;
 use App\Models\Prompt;
 use App\Models\Title;
 use App\Services\GeoFlow\ArticleCitationMarkerCleaner;
@@ -14,11 +15,13 @@ use App\Services\GeoFlow\ArticleContentPromptRenderer;
 use App\Services\GeoFlow\DirectAdminAiExecutionGuard;
 use App\Services\GeoFlow\DirectAdminAiModelInvocationGateway;
 use App\Services\GeoFlow\KnowledgeRetrievalService;
+use App\Services\LocalEntity\EntitySurfaceDigest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,6 +36,7 @@ final class ArticleEditorAssistantController extends Controller
         private readonly ArticleCitationMarkerCleaner $citationMarkerCleaner,
         private readonly DirectAdminAiExecutionGuard $executionGuard,
         private readonly DirectAdminAiModelInvocationGateway $invocationGateway,
+        private readonly EntitySurfaceDigest $entitySurfaceDigest,
     ) {}
 
     public function titles(Request $request): JsonResponse
@@ -158,6 +162,7 @@ final class ArticleEditorAssistantController extends Controller
             '',
             trim((string) ($validated['original_content'] ?? '')),
             trim((string) ($validated['brand_info'] ?? '')),
+            $this->publishedEntityFacts(),
         );
 
         $response = response()->stream(function () use ($aiModel, $contentPrompt, $executionContext, $knowledgeBase): iterable {
@@ -236,6 +241,19 @@ final class ArticleEditorAssistantController extends Controller
         $response->headers->set('X-Accel-Buffering', 'no');
 
         return $response;
+    }
+
+    /** 后台新建文章默认归属主站，因此取主站已发布实体，和队列 worker 用同一份口径。 */
+    private function publishedEntityFacts(): string
+    {
+        if (! Schema::hasTable('local_entities')) {
+            return '';
+        }
+
+        return $this->entitySurfaceDigest->promptFacts(
+            0,
+            fn (LocalEntity $entity): string => $this->entitySurfaceDigest->baseUrlFor(0).'/locations/'.$entity->slug,
+        );
     }
 
     private function safeSseError(string $errorCode): string

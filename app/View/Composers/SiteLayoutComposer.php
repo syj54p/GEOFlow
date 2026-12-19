@@ -4,6 +4,7 @@ namespace App\View\Composers;
 
 use App\Models\Category;
 use App\Models\HostedSiteProfile;
+use App\Models\LocalEntity;
 use App\Services\Site\SiteScopedArticleQuery;
 use App\Services\Site\SiteUrlGenerator;
 use App\Support\Site\CurrentSite;
@@ -59,9 +60,23 @@ final class SiteLayoutComposer
             'footerFilingUrl' => $filingUrl,
             'headAnalyticsCode' => $analyticsCode,
             'navCategories' => $categories,
+            'hasLocationNav' => $this->hasPublishedLocations(),
             'siteIndexingAllowed' => ! $this->currentSite->isHosted()
                 || $this->currentSite->profile()?->indexing_status === HostedSiteProfile::INDEXING_INDEX,
             'siteUrls' => $this->siteUrls,
         ]);
+    }
+
+    /** 导航里只给真实存在的入口：一家已发布门店都没有时，不挂空栏目。 */
+    private function hasPublishedLocations(): bool
+    {
+        if (! Schema::hasTable('local_entities')) {
+            return false;
+        }
+
+        return LocalEntity::query()
+            ->forSite((int) ($this->currentSite->profileId() ?? 0))
+            ->published()
+            ->exists();
     }
 }

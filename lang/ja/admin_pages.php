@@ -141,4 +141,8 @@ return [
     'citation_verifications' => '引用検証',
     'citation_verification_detail' => '引用検証詳細',
     'not_found' => 'ページが見つかりません',
+    'local_entities' => '実体拠点',
+    'local_entity_create' => '拠点新規作成',
+    'local_entity_edit' => '拠点編集',
+    'local_entity_detail' => '拠点プロフィール',
 ];

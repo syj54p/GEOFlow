@@ -4,14 +4,14 @@ namespace App\Services\GeoFlow;
 
 final class ArticleContentPromptRenderer
 {
-    public function renderForEditor(string $title, string $keyword, ?string $promptContent, string $knowledgeContext = '', string $imageContext = '', string $originalContent = '', string $brandInfo = ''): string
+    public function renderForEditor(string $title, string $keyword, ?string $promptContent, string $knowledgeContext = '', string $imageContext = '', string $originalContent = '', string $brandInfo = '', string $entityFacts = ''): string
     {
-        return $this->render($title, $keyword, $promptContent, $knowledgeContext, $imageContext, $originalContent, $brandInfo);
+        return $this->render($title, $keyword, $promptContent, $knowledgeContext, $imageContext, $originalContent, $brandInfo, $entityFacts);
     }
 
-    public function renderForWorker(string $title, string $keyword, ?string $promptContent, string $knowledgeContext = '', string $imageContext = '', string $originalContent = '', string $brandInfo = ''): string
+    public function renderForWorker(string $title, string $keyword, ?string $promptContent, string $knowledgeContext = '', string $imageContext = '', string $originalContent = '', string $brandInfo = '', string $entityFacts = ''): string
     {
-        return $this->render($title, $keyword, $promptContent, $knowledgeContext, $imageContext, $originalContent, $brandInfo);
+        return $this->render($title, $keyword, $promptContent, $knowledgeContext, $imageContext, $originalContent, $brandInfo, $entityFacts);
     }
 
     /**
@@ -25,6 +25,7 @@ final class ArticleContentPromptRenderer
         string $imageContext = '',
         string $originalContent = '',
         string $brandInfo = '',
+        string $entityFacts = '',
     ): string {
         $prompt = trim((string) $promptContent);
         $isFallbackPrompt = false;
@@ -39,6 +40,7 @@ final class ArticleContentPromptRenderer
         $hasExplicitImageVariable = $this->promptHasContextVariable($prompt, 'images');
         $hasExplicitOriginalContentVariable = $this->promptHasContextVariable($prompt, 'original_content');
         $hasExplicitBrandInfoVariable = $this->promptHasContextVariable($prompt, 'brand_info');
+        $hasExplicitEntityVariable = $this->promptHasContextVariable($prompt, 'entity_info');
         $renderedPrompt = $this->renderPromptTemplate($prompt, [
             'title' => $title,
             'keyword' => $keyword,
@@ -46,10 +48,11 @@ final class ArticleContentPromptRenderer
             'images' => $imageContext,
             'original_content' => $originalContent,
             'brand_info' => $brandInfo,
+            'entity_info' => $entityFacts,
         ]);
 
         if (! $hasExplicitContextVariables) {
-            $renderedPrompt = $this->appendSmartPromptContext($renderedPrompt, $title, $keyword, $knowledgeContext, $imageContext, $isEnglish, $brandInfo);
+            $renderedPrompt = $this->appendSmartPromptContext($renderedPrompt, $title, $keyword, $knowledgeContext, $imageContext, $isEnglish, $brandInfo, $entityFacts);
         } else {
             if (! $hasExplicitKnowledgeVariable) {
                 $renderedPrompt = $this->appendKnowledgeContext($renderedPrompt, $knowledgeContext, $isEnglish);
@@ -59,6 +62,9 @@ final class ArticleContentPromptRenderer
             }
             if (! $hasExplicitBrandInfoVariable) {
                 $renderedPrompt = $this->appendBrandInfoContext($renderedPrompt, $brandInfo, $isEnglish);
+            }
+            if (! $hasExplicitEntityVariable) {
+                $renderedPrompt = $this->appendEntityFactsContext($renderedPrompt, $entityFacts, $isEnglish);
             }
         }
 
@@ -72,8 +78,8 @@ final class ArticleContentPromptRenderer
 
     private function promptHasKnownContextVariables(string $prompt): bool
     {
-        return preg_match('/\{\{\s*(title|keyword|knowledge|images|original_content|brand_info)\s*\}\}/iu', $prompt) === 1
-            || preg_match('/\{\{#if\s+(title|keyword|knowledge|images|original_content|brand_info)\s*\}\}/iu', $prompt) === 1;
+        return preg_match('/\{\{\s*(title|keyword|knowledge|images|original_content|brand_info|entity_info)\s*\}\}/iu', $prompt) === 1
+            || preg_match('/\{\{#if\s+(title|keyword|knowledge|images|original_content|brand_info|entity_info)\s*\}\}/iu', $prompt) === 1;
     }
 
     private function promptHasContextVariable(string $prompt, string $name): bool
@@ -109,7 +115,7 @@ final class ArticleContentPromptRenderer
     }
 
     /**
-     * @param  array{title:string, keyword:string, knowledge:string, images:string, original_content?:string, brand_info?:string}  $context
+     * @param  array{title:string, keyword:string, knowledge:string, images:string, original_content?:string, brand_info?:string, entity_info?:string}  $context
      */
     private function promptContextValue(string $name, array $context): string
     {
@@ -120,16 +126,17 @@ final class ArticleContentPromptRenderer
             'images' => $context['images'],
             'original_content' => $context['original_content'] ?? '',
             'brand_info' => $context['brand_info'] ?? '',
+            'entity_info' => $context['entity_info'] ?? '',
             default => '',
         };
     }
 
     private function isKnownPromptContextName(string $name): bool
     {
-        return in_array(mb_strtolower($name, 'UTF-8'), ['title', 'keyword', 'knowledge', 'images', 'original_content', 'brand_info'], true);
+        return in_array(mb_strtolower($name, 'UTF-8'), ['title', 'keyword', 'knowledge', 'images', 'original_content', 'brand_info', 'entity_info'], true);
     }
 
-    private function appendSmartPromptContext(string $prompt, string $title, string $keyword, string $knowledgeContext, string $imageContext, bool $isEnglish, string $brandInfo = ''): string
+    private function appendSmartPromptContext(string $prompt, string $title, string $keyword, string $knowledgeContext, string $imageContext, bool $isEnglish, string $brandInfo = '', string $entityFacts = ''): string
     {
         if ($isEnglish) {
             $lines = [
@@ -147,6 +154,9 @@ final class ArticleContentPromptRenderer
             if (trim($brandInfo) !== '') {
                 $lines[] = '- Brand strategy:';
                 $lines[] = $brandInfo;
+            }
+            if (trim($entityFacts) !== '') {
+                $lines[] = $entityFacts;
             }
 
             return trim($prompt)."\n\n".implode("\n", $lines);
@@ -168,8 +178,24 @@ final class ArticleContentPromptRenderer
             $lines[] = '- 品牌策略：';
             $lines[] = $brandInfo;
         }
+        if (trim($entityFacts) !== '') {
+            $lines[] = $entityFacts;
+        }
 
         return trim($prompt)."\n\n".implode("\n", $lines);
+    }
+
+    private function appendEntityFactsContext(string $prompt, string $entityFacts, bool $isEnglish): string
+    {
+        if (trim($entityFacts) === '') {
+            return trim($prompt);
+        }
+
+        if ($isEnglish) {
+            return trim($prompt)."\n\nOffline entity facts (use verbatim):\n".$entityFacts;
+        }
+
+        return trim($prompt)."\n\n".$entityFacts;
     }
 
     private function appendKnowledgeContext(string $prompt, string $knowledgeContext, bool $isEnglish): string

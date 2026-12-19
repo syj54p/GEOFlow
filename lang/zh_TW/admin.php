@@ -113,6 +113,7 @@ return [
         'geo_inflow' => 'GEO 閉環',
         'content_templates' => '內容模板',
         'geo_knowledge' => 'GEO 知識庫',
+        'local_entities' => '線下實體',
         'geo_verification' => 'GEO 驗證',
     ],
     'ui_v3' => [

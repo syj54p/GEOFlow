@@ -18,8 +18,10 @@ use App\Models\TitleLibrary;
 use App\Services\Admin\AdminAiModelMutationService;
 use App\Services\GeoFlow\ArticleContentGenerationService;
 use App\Services\GeoFlow\DirectAdminAiInvocationBoundaryHook;
+use App\Services\LocalEntity\LocalEntityService;
 use App\Support\AdminWeb;
 use App\Support\GeoFlow\ApiKeyCrypto;
+use App\Support\LocalEntity\LocalEntityContract;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -879,6 +881,49 @@ class AdminArticleAssistantTest extends TestCase
             ->assertJsonPath('message', __('admin.article_assistant.generate.knowledge_unavailable'));
 
         MarkdownContentWriterAgent::assertNeverPrompted();
+    }
+
+    public function test_ai_generation_reuses_published_store_facts_in_the_prompt(): void
+    {
+        MarkdownContentWriterAgent::fake(['## 生成正文'])->preventStrayPrompts();
+
+        $admin = $this->createAdmin('assistant_entity');
+        $prompt = $this->createPrompt(['content' => '请围绕“{{title}}”撰写文章。']);
+        $knowledgeBase = $this->createKnowledgeBase('门店档案的对外口径必须与线上一致。');
+        $model = $this->createModel();
+
+        $service = app(LocalEntityService::class);
+        $service->publish($service->create([
+            'kind' => LocalEntityContract::KIND_STORE,
+            'slug' => 'chaoyang-store',
+            'identity.name' => '朝阳大悦城店',
+            'location.street' => '朝阳路 8 号 1 层 101',
+            'location.locality' => '北京',
+            'location.region' => '北京市',
+            'location.country' => 'CN',
+            'contact.phones' => ['010-8888 6666'],
+            'hours.spec' => [['days' => ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], 'opens' => '09:00', 'closes' => '21:00']],
+            'coverage.areas' => ['北京', '天津'],
+        ], $admin, 0), $admin);
+
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.articles.editor.generate'), [
+                'title' => '北京门店怎么选',
+                'keyword' => '北京 门店',
+                'knowledge_base_id' => $knowledgeBase->id,
+                'prompt_id' => $prompt->id,
+                'ai_model_id' => $model->id,
+            ])
+            ->assertOk()
+            ->streamedContent();
+
+        MarkdownContentWriterAgent::assertPrompted(
+            fn ($prompt): bool => str_contains($prompt->prompt, '【线下实体档案')
+                && str_contains($prompt->prompt, '朝阳大悦城店')
+                && str_contains($prompt->prompt, '朝阳路 8 号 1 层 101')
+                && str_contains($prompt->prompt, '只能原样使用')
+                && ! str_contains($prompt->prompt, '北京市 北京'),
+        );
     }
 
     private function createAdmin(string $suffix): Admin

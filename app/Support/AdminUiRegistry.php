@@ -50,6 +50,11 @@ final class AdminUiRegistry
                 'recent_tone' => 'green',
             ],
             [
+                'key' => 'local_entities', 'group' => 'content', 'label_key' => 'admin.nav.local_entities',
+                'icon' => 'store', 'route' => 'admin.local-entities.index', 'protected' => false,
+                'patterns' => ['admin.local-entities.*'], 'recent_tone' => 'green',
+            ],
+            [
                 'key' => 'content_templates', 'group' => 'content', 'label_key' => 'admin.nav.content_templates',
                 'icon' => 'layout-template', 'route' => 'admin.content-templates.index', 'protected' => false,
                 'patterns' => ['admin.content-templates.*'], 'recent_tone' => 'violet',
@@ -226,6 +231,10 @@ final class AdminUiRegistry
             'admin.authors.create' => ['key' => 'author_create', 'icon' => 'user-plus', 'body_heading' => 'hidden'],
             'admin.authors.edit' => ['key' => 'author_edit', 'icon' => 'user-round-pen', 'body_heading' => 'hidden'],
             'admin.authors.detail' => ['key' => 'author_detail', 'icon' => 'user', 'body_heading' => 'content'],
+            'admin.local-entities.index' => ['key' => 'local_entities', 'icon' => 'store', 'body_heading' => 'hidden'],
+            'admin.local-entities.create' => ['key' => 'local_entity_create', 'icon' => 'store', 'body_heading' => 'hidden'],
+            'admin.local-entities.edit' => ['key' => 'local_entity_edit', 'icon' => 'store', 'body_heading' => 'hidden'],
+            'admin.local-entities.show' => ['key' => 'local_entity_detail', 'icon' => 'map-pin', 'body_heading' => 'content'],
             'admin.keyword-libraries.index' => ['key' => 'keyword_libraries', 'icon' => 'tag', 'body_heading' => 'hidden'],
             'admin.keyword-libraries.create' => ['key' => 'keyword_library_create', 'icon' => 'tag', 'body_heading' => 'hidden'],
             'admin.keyword-libraries.edit' => ['key' => 'keyword_library_edit', 'icon' => 'tag', 'body_heading' => 'hidden'],

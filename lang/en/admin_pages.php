@@ -142,4 +142,8 @@ return [
     'citation_verifications' => 'Citation Verification',
     'citation_verification_detail' => 'Citation Verification Details',
     'not_found' => 'Page Not Found',
+    'local_entities' => 'Local entities',
+    'local_entity_create' => 'New local entity',
+    'local_entity_edit' => 'Edit local entity',
+    'local_entity_detail' => 'Entity profile',
 ];

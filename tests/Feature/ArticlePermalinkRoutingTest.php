@@ -44,14 +44,34 @@ class ArticlePermalinkRoutingTest extends TestCase
             $response->getContent(),
             $schemaMatches,
         );
-        $articleSchema = collect($schemaMatches[1] ?? [])
-            ->map(static fn (string $json): array => json_decode($json, true, flags: JSON_THROW_ON_ERROR))
-            ->first(static fn (array $schema): bool => in_array($schema['@type'] ?? null, ['Article', 'NewsArticle'], true));
-        $this->assertIsArray($articleSchema);
-        $mainEntity = $articleSchema['mainEntityOfPage'] ?? null;
-        $this->assertSame(
+        // 文章节点现在活在 @graph 里（WebSite/Organization/WebPage/Article 互链），扁平写法仍要能识别，
+        // 否则第三方主题降级输出会被误判成缺结构化数据。
+        $nodes = [];
+        foreach ($schemaMatches[1] ?? [] as $json) {
+            $schema = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+            $graph = is_array($schema['@graph'] ?? null) ? $schema['@graph'] : [$schema];
+            foreach ($graph as $node) {
+                if (is_array($node)) {
+                    $nodes[] = $node;
+                }
+            }
+        }
+        $articleNode = collect($nodes)
+            ->first(static fn (array $node): bool => in_array($node['@type'] ?? null, ['Article', 'NewsArticle'], true));
+        $this->assertIsArray($articleNode);
+        $pageRef = is_array($articleNode['mainEntityOfPage'] ?? null)
+            ? ($articleNode['mainEntityOfPage']['@id'] ?? null)
+            : ($articleNode['mainEntityOfPage'] ?? null);
+        $canonicalRefs = array_values(array_filter([$articleNode['url'] ?? null, $pageRef]));
+        foreach ($nodes as $node) {
+            if (isset($node['@id']) && $node['@id'] === $pageRef) {
+                $canonicalRefs[] = $node['url'] ?? null;
+            }
+        }
+        $this->assertContains(
             $baseUrl.$path,
-            is_array($mainEntity) ? ($mainEntity['@id'] ?? null) : $mainEntity,
+            $canonicalRefs,
+            '文章结构化数据必须指回规范地址，否则规范链接与图谱各说各话'
         );
         $this->get('/sitemap.xml')
             ->assertOk()

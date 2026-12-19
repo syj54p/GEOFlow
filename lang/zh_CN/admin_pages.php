@@ -142,4 +142,8 @@ return [
     'citation_verifications' => '引用验证',
     'citation_verification_detail' => '引用验证详情',
     'not_found' => '页面不存在',
+    'local_entities' => '线下实体',
+    'local_entity_create' => '新建线下实体',
+    'local_entity_edit' => '编辑线下实体',
+    'local_entity_detail' => '实体档案',
 ];

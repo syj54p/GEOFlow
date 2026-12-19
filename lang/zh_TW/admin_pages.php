@@ -140,4 +140,8 @@ return [
     'citation_verifications' => '引用驗證',
     'citation_verification_detail' => '引用驗證詳情',
     'not_found' => '頁面不存在',
+    'local_entities' => '線下實體',
+    'local_entity_create' => '新建線下實體',
+    'local_entity_edit' => '編輯線下實體',
+    'local_entity_detail' => '實體檔案',
 ];

@@ -133,6 +133,7 @@ class AdminAiWorkerAccessArchitectureTest extends TestCase
             'App\\Services\\GeoFlow\\ArticlePublicationEligibilityService',
             'App\\Services\\Topics\\TopicTaskRunner',
             'App\\Services\\GeoFlow\\MarkdownImagePolicy',
+            'App\\Services\\LocalEntity\\EntitySurfaceDigest',
         ], $dependencies);
 
         $modelBoundaryClasses = [
@@ -200,6 +201,8 @@ class AdminAiWorkerAccessArchitectureTest extends TestCase
             'articleRiskScanner' => ['record'],
             'publicationEligibility' => ['fence', 'reviewStatus'],
             'articleWorkflowTransitionService' => ['transition'],
+            // 只读投影：实体事实来自后台已发布快照，不涉及模型凭证与调用边界。
+            'entitySurfaceDigest' => ['baseUrlFor', 'promptFacts'],
             'jobQueueService' => ['completeJob', 'lockRunningJobForWorker'],
             'knowledgeRetrievalService' => ['retrieveContextBundleFromMany'],
             'markdownImagePolicy' => ['filter'],

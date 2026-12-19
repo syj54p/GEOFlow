@@ -16,9 +16,11 @@ use App\Models\Category;
 use App\Models\Image;
 use App\Models\KnowledgeBase;
 use App\Models\KnowledgeChunk;
+use App\Models\LocalEntity;
 use App\Models\Prompt;
 use App\Models\Task;
 use App\Models\Title;
+use App\Services\LocalEntity\EntitySurfaceDigest;
 use App\Services\Site\UrlChangeInspector;
 use App\Services\Topics\TopicTaskRunner;
 use App\Support\GeoFlow\AiExecutionErrorSanitizer;
@@ -67,6 +69,7 @@ class WorkerExecutionService
         private readonly ArticlePublicationEligibilityService $publicationEligibility,
         private readonly TopicTaskRunner $topicTaskRunner,
         private readonly MarkdownImagePolicy $markdownImagePolicy,
+        private readonly EntitySurfaceDigest $entitySurfaceDigest,
     ) {}
 
     /**
@@ -130,7 +133,7 @@ class WorkerExecutionService
         $knowledgeContext = $knowledgeBundle['context'];
         $generationEvidenceSnapshot = $this->generationEvidenceSnapshot($knowledgeBundle['evidence']);
         $imageContext = $this->buildImageContext($task);
-        $contentPrompt = $this->buildContentPrompt((string) $titleRow->title, $keyword, $prompt?->content, $knowledgeContext, $imageContext);
+        $contentPrompt = $this->buildContentPrompt((string) $titleRow->title, $keyword, $prompt?->content, $knowledgeContext, $imageContext, (string) ($task->target_site_key ?? ''));
 
         return $this->generateContentWithModelSelection(
             $task,
@@ -732,9 +735,36 @@ class WorkerExecutionService
     /**
      * 构造正文提示词：优先精确替换变量；无变量的自定义提示词自动补齐任务上下文。
      */
-    private function buildContentPrompt(string $title, string $keyword, ?string $promptContent, string $knowledgeContext, string $imageContext = ''): string
+    private function buildContentPrompt(string $title, string $keyword, ?string $promptContent, string $knowledgeContext, string $imageContext = '', string $siteKey = ''): string
     {
-        return $this->articleContentPromptRenderer->renderForWorker($title, $keyword, $promptContent, $knowledgeContext, $imageContext);
+        return $this->articleContentPromptRenderer->renderForWorker(
+            $title,
+            $keyword,
+            $promptContent,
+            $knowledgeContext,
+            $imageContext,
+            '',
+            '',
+            $this->entityFacts($siteKey),
+        );
+    }
+
+    /**
+     * 正文生成吃后台已核实的门店/工厂档案，而不是让模型自己回忆地址电话——
+     * 「页面已更新、生成还在引用旧资料」是线下实体优化最常见的自相矛盾。
+     */
+    private function entityFacts(string $siteKey): string
+    {
+        if (! Schema::hasTable('local_entities')) {
+            return '';
+        }
+
+        $siteId = EntitySurfaceDigest::siteIdFromKey($siteKey);
+
+        return $this->entitySurfaceDigest->promptFacts(
+            $siteId,
+            fn (LocalEntity $entity): string => $this->entitySurfaceDigest->baseUrlFor($siteId).'/locations/'.$entity->slug,
+        );
     }
 
     /**
