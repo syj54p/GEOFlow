@@ -147,4 +147,11 @@ return [
     'local_entity_detail' => 'Карточка объекта',
     'crawler_monitor' => 'Телеметрия ИИ-краулеров',
     'crawler_monitor_unmatched' => 'Домены без привязки',
+    'crawler_servers' => 'Серверы сбора',
+    'crawler_server_create' => 'Добавить сервер сбора',
+    'crawler_server_edit' => 'Изменить сервер сбора',
+    'crawler_deployment' => 'Установка и токен',
+    'crawler_sites' => 'Наблюдаемые сайты',
+    'crawler_site_create' => 'Добавить сайт',
+    'crawler_site_edit' => 'Изменить сайт',
 ];

@@ -148,4 +148,11 @@ return [
     'local_entity_detail' => '实体档案',
     'crawler_monitor' => '全网 AI 爬虫遥测',
     'crawler_monitor_unmatched' => '未归属域名',
+    'crawler_servers' => '采集服务器',
+    'crawler_server_create' => '新增采集服务器',
+    'crawler_server_edit' => '编辑采集服务器',
+    'crawler_deployment' => '装机配置与凭证',
+    'crawler_sites' => '被监管站点',
+    'crawler_site_create' => '新增被监管站点',
+    'crawler_site_edit' => '编辑被监管站点',
 ];

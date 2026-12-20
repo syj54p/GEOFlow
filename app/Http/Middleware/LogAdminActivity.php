@@ -67,7 +67,8 @@ class LogAdminActivity
             || Str::startsWith($routeName, 'admin.knowledge-bases.fact-revisions.')
             || Str::startsWith($routeName, 'admin.knowledge-bases.fact-generation.');
         $isThemePackage = Str::startsWith($routeName, 'admin.site-settings.theme-packages.');
-        $details = $isThemePackage
+        $isCrawlerMonitor = Str::startsWith($routeName, 'admin.crawler-monitor.');
+        $details = $isThemePackage || $isCrawlerMonitor
             ? ['http_status' => $response->getStatusCode()]
             : ($isKnowledgeFacts
             ? $this->knowledgeFactAuditSummary($request, $response)

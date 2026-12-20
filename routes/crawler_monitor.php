@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\CrawlerMonitorAdminController;
+use App\Http\Controllers\Admin\CrawlerServerAdminController;
+use App\Http\Controllers\Admin\CrawlerSiteAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -21,5 +23,26 @@ Route::prefix($adminPrefix)->name('admin.')->middleware(['admin.locale'])->group
         ->group(function (): void {
             Route::get('/', [CrawlerMonitorAdminController::class, 'index'])->name('index');
             Route::get('unmatched', [CrawlerMonitorAdminController::class, 'unmatched'])->name('unmatched');
+            Route::prefix('servers')->name('servers.')->where(['serverId' => '[1-9][0-9]{0,17}'])->group(function (): void {
+                Route::get('/', [CrawlerServerAdminController::class, 'index'])->name('index');
+                Route::middleware('admin.super')->group(function (): void {
+                    Route::get('create', [CrawlerServerAdminController::class, 'create'])->name('create');
+                    Route::post('/', [CrawlerServerAdminController::class, 'store'])->middleware('throttle:10,1')->name('store');
+                    Route::get('{serverId}/edit', [CrawlerServerAdminController::class, 'edit'])->name('edit');
+                    Route::patch('{serverId}', [CrawlerServerAdminController::class, 'update'])->name('update');
+                    Route::get('{serverId}/deployment', [CrawlerServerAdminController::class, 'deployment'])->name('deployment');
+                    Route::post('{serverId}/rotate-token', [CrawlerServerAdminController::class, 'rotate'])->middleware('throttle:10,1')->name('rotate');
+                });
+            });
+            Route::prefix('sites')->name('sites.')->where(['monitoredSiteId' => '[1-9][0-9]{0,17}'])->group(function (): void {
+                Route::get('/', [CrawlerSiteAdminController::class, 'index'])->name('index');
+                Route::middleware('admin.super')->group(function (): void {
+                    Route::get('create', [CrawlerSiteAdminController::class, 'create'])->name('create');
+                    Route::post('/', [CrawlerSiteAdminController::class, 'store'])->name('store');
+                    Route::get('{monitoredSiteId}/edit', [CrawlerSiteAdminController::class, 'edit'])->name('edit');
+                    Route::patch('{monitoredSiteId}', [CrawlerSiteAdminController::class, 'update'])->name('update');
+                    Route::delete('{monitoredSiteId}', [CrawlerSiteAdminController::class, 'destroy'])->name('destroy');
+                });
+            });
         });
 });

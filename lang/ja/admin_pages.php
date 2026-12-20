@@ -147,4 +147,11 @@ return [
     'local_entity_detail' => '拠点プロフィール',
     'crawler_monitor' => 'AI クローラー計測',
     'crawler_monitor_unmatched' => '未紐付けドメイン',
+    'crawler_servers' => '収集サーバー',
+    'crawler_server_create' => '収集サーバーを追加',
+    'crawler_server_edit' => '収集サーバーを編集',
+    'crawler_deployment' => '導入設定とトークン',
+    'crawler_sites' => '監視サイト',
+    'crawler_site_create' => '監視サイトを追加',
+    'crawler_site_edit' => '監視サイトを編集',
 ];

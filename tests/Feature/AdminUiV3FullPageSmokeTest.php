@@ -14,6 +14,8 @@ use App\Models\Author;
 use App\Models\Category;
 use App\Models\CitationVerification;
 use App\Models\ContentTemplate;
+use App\Models\CrawlerMonitoredSite;
+use App\Models\CrawlerServer;
 use App\Models\DistributionChannel;
 use App\Models\EnterpriseKnowledgeProject;
 use App\Models\GeoKnowledge;
@@ -26,6 +28,7 @@ use App\Models\KnowledgeFactLibrary;
 use App\Models\LeadForm;
 use App\Models\LeadSubmission;
 use App\Models\LinkPoolThemeAdaptation;
+use App\Models\LocalEntity;
 use App\Models\ManualPublication;
 use App\Models\Prompt;
 use App\Models\SiteThemeReplication;
@@ -98,7 +101,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             ->sortBy(fn (LaravelRoute $route): string => (string) $route->getName())
             ->values();
 
-        $this->assertCount(155, $shellRoutes);
+        $this->assertCount(162, $shellRoutes);
 
         foreach ($shellRoutes as $route) {
             $routeName = (string) $route->getName();
@@ -364,6 +367,19 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             'title' => 'UI V3 AI Workspace Review',
         ]);
         $article = Article::query()->where('slug', 'ui-v3-review-article')->firstOrFail();
+        $localEntity = LocalEntity::query()->create([
+            'site_id' => 0, 'kind' => 'store', 'name' => 'UI V3 Review Store',
+            'slug' => 'ui-v3-review-store', 'status' => 'draft',
+        ]);
+        $crawlerServer = CrawlerServer::query()->create([
+            'server_code' => 'ui-v3-review', 'name' => 'UI V3 Review Collector',
+            'ingest_token_hash' => hash('sha256', 'ui-v3-review-token'), 'token_prefix' => 'gfc_review',
+            'environment' => 'linux_baota', 'status' => CrawlerServer::STATUS_ACTIVE,
+        ]);
+        $crawlerSite = CrawlerMonitoredSite::query()->create([
+            'customer_name' => 'UI V3 Review Customer', 'primary_domain' => 'ui-v3-review.test',
+            'status' => CrawlerMonitoredSite::STATUS_ACTIVE,
+        ]);
         $linkCampaignId = DB::table('link_campaigns')->insertGetId([
             'source_site_key' => 'primary', 'name' => 'UI V3 review campaign', 'mode' => 'manual',
             'status' => 'draft', 'source_rules_json' => '{}', 'exclusions_json' => '[]',
@@ -492,6 +508,11 @@ class AdminUiV3FullPageSmokeTest extends TestCase
 
         return [
             'admin.content-templates.edit' => ['templateId' => $contentTemplate->id],
+            'admin.local-entities.edit' => ['entityId' => $localEntity->id],
+            'admin.local-entities.show' => ['entityId' => $localEntity->id],
+            'admin.crawler-monitor.servers.edit' => ['serverId' => $crawlerServer->id],
+            'admin.crawler-monitor.servers.deployment' => ['serverId' => $crawlerServer->id],
+            'admin.crawler-monitor.sites.edit' => ['monitoredSiteId' => $crawlerSite->id],
             'admin.content-templates.show' => ['templateId' => $contentTemplate->id],
             'admin.content-templates.apply' => ['templateId' => $contentTemplate->id],
             'admin.citation-verifications.index' => ['articleId' => $article->id],

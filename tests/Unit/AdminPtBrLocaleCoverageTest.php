@@ -70,6 +70,37 @@ class AdminPtBrLocaleCoverageTest extends TestCase
         }
     }
 
+    public function test_existing_portuguese_modules_remain_localized_after_merging_missing_keys(): void
+    {
+        $overlay = $this->loadLocaleOverlay('pt_BR');
+        foreach ([
+            'articles.page_title' => 'Gerenciamento de Artigos',
+            'analytics.page_title' => 'Central de dados',
+            'article_assistant.title_picker.open' => 'Escolher da biblioteca',
+            'api_tokens.page_title' => 'Gerenciamento de Tokens de API',
+        ] as $key => $expected) {
+            $this->assertSame($expected, data_get($overlay, $key), $key);
+        }
+    }
+
+    public function test_crawler_pages_have_explicit_translation_keys_in_all_seven_locales(): void
+    {
+        $englishSource = File::get(lang_path('en/admin.php'));
+        $this->assertSame(1, preg_match('/^    \'crawler_monitor\' => \\[(.*?)^    \\],/ms', $englishSource, $englishModule));
+        preg_match_all('/^        \'([^\']+)\' =>/m', $englishModule[1], $englishKeys);
+        $this->assertCount(147, $englishKeys[1]);
+        foreach (['en', 'es', 'ja', 'pt_BR', 'ru', 'zh_CN', 'zh_TW'] as $locale) {
+            $source = File::get(lang_path($locale.'/admin.php'));
+            $this->assertSame(1, preg_match('/^    \'crawler_monitor\' => \\[(.*?)^    \\],/ms', $source, $module), $locale);
+            preg_match_all('/^        \'([^\']+)\' =>/m', $module[1], $keys);
+            $this->assertEqualsCanonicalizing($englishKeys[1], $keys[1], $locale);
+            $pageSource = File::get(lang_path($locale.'/admin_pages.php'));
+            foreach (['crawler_monitor', 'crawler_monitor_unmatched', 'crawler_servers', 'crawler_server_create', 'crawler_server_edit', 'crawler_deployment', 'crawler_sites', 'crawler_site_create', 'crawler_site_edit'] as $key) {
+                $this->assertSame(1, preg_match_all('/^    \''.preg_quote($key, '/').'\' =>/m', $pageSource), $locale.': '.$key);
+            }
+        }
+    }
+
     /**
      * Load only the locale override array from files that normally merge with
      * the English base file.

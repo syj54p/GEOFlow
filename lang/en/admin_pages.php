@@ -148,4 +148,11 @@ return [
     'local_entity_detail' => 'Entity profile',
     'crawler_monitor' => 'AI crawler telemetry',
     'crawler_monitor_unmatched' => 'Unmatched hosts',
+    'crawler_servers' => 'Collection servers',
+    'crawler_server_create' => 'New collection server',
+    'crawler_server_edit' => 'Edit collection server',
+    'crawler_deployment' => 'Deployment and token',
+    'crawler_sites' => 'Monitored sites',
+    'crawler_site_create' => 'New monitored site',
+    'crawler_site_edit' => 'Edit monitored site',
 ];

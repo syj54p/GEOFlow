@@ -293,6 +293,15 @@ final class AdminUiRegistry
             'admin.citation-verifications.show' => ['key' => 'citation_verification_detail', 'icon' => 'file-search', 'body_heading' => 'content'],
             'admin.crawler-monitor.index' => ['key' => 'crawler_monitor', 'icon' => 'radar', 'body_heading' => 'hidden'],
             'admin.crawler-monitor.unmatched' => ['key' => 'crawler_monitor_unmatched', 'icon' => 'triangle-alert', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.index' => ['key' => 'crawler_servers', 'icon' => 'server', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.create' => ['key' => 'crawler_server_create', 'icon' => 'server', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.edit' => ['key' => 'crawler_server_edit', 'icon' => 'server', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.deployment' => ['key' => 'crawler_deployment', 'icon' => 'terminal', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.store' => ['key' => 'crawler_deployment', 'icon' => 'terminal', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.servers.rotate' => ['key' => 'crawler_deployment', 'icon' => 'terminal', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.sites.index' => ['key' => 'crawler_sites', 'icon' => 'globe', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.sites.create' => ['key' => 'crawler_site_create', 'icon' => 'globe', 'body_heading' => 'hidden'],
+            'admin.crawler-monitor.sites.edit' => ['key' => 'crawler_site_edit', 'icon' => 'globe', 'body_heading' => 'hidden'],
 
             'admin.ai.configurator' => ['key' => 'ai_configurator', 'icon' => 'network', 'body_heading' => 'hidden'],
             'admin.ai-models.index' => ['key' => 'ai_models', 'icon' => 'cpu', 'body_heading' => 'hidden'],
@@ -454,7 +463,11 @@ final class AdminUiRegistry
     public function routeClassification(string $routeName): ?string
     {
         $classifications = [
-            'redirect' => ['admin.entry', 'admin.locale.switch', 'admin.security-settings.index'],
+            'redirect' => [
+                'admin.entry', 'admin.locale.switch', 'admin.security-settings.index',
+                'admin.crawler-monitor.servers.update', 'admin.crawler-monitor.sites.store',
+                'admin.crawler-monitor.sites.update', 'admin.crawler-monitor.sites.destroy',
+            ],
             'special' => ['admin.site-settings.themes.preview.frame', 'admin.site-settings.theme-packages.preview.frame', 'admin.login', 'admin.site-settings.theme-replications.preview'],
             'download' => [
                 'admin.link-pool.dashboard.csv',

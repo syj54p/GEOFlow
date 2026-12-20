@@ -6,6 +6,7 @@
 
 @section('content')
     <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" data-crawler-monitor-unmatched>
+        @include('admin.crawler-monitor._navigation')
         <header class="mb-6 flex flex-col gap-4 sm:mb-8 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
                 <h1 class="text-2xl font-bold text-gray-900">{{ __('admin.crawler_monitor.unmatched_title') }}</h1>

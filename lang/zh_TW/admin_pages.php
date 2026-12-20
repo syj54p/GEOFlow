@@ -146,4 +146,11 @@ return [
     'local_entity_detail' => '實體檔案',
     'crawler_monitor' => '全網 AI 爬蟲遙測',
     'crawler_monitor_unmatched' => '未歸屬域名',
+    'crawler_servers' => '採集伺服器',
+    'crawler_server_create' => '新增採集伺服器',
+    'crawler_server_edit' => '編輯採集伺服器',
+    'crawler_deployment' => '裝機設定與憑證',
+    'crawler_sites' => '被監管網站',
+    'crawler_site_create' => '新增被監管網站',
+    'crawler_site_edit' => '編輯被監管網站',
 ];

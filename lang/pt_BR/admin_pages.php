@@ -147,4 +147,11 @@ return [
     'local_entity_detail' => 'Perfil da unidade',
     'crawler_monitor' => 'Telemetria de rastreadores de IA',
     'crawler_monitor_unmatched' => 'Domínios sem correspondência',
+    'crawler_servers' => 'Servidores de coleta',
+    'crawler_server_create' => 'Novo servidor de coleta',
+    'crawler_server_edit' => 'Editar servidor de coleta',
+    'crawler_deployment' => 'Instalação e token',
+    'crawler_sites' => 'Sites monitorados',
+    'crawler_site_create' => 'Novo site monitorado',
+    'crawler_site_edit' => 'Editar site monitorado',
 ];
