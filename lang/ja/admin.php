@@ -1241,5 +1241,12 @@ return array_replace_recursive($base, [
         'unmatched_limit' => '表示件数',
         'unmatched_empty_title' => '未紐付けのリクエストはありません',
         'unmatched_empty_hint' => 'この期間のリクエストはすべて登録済みサイトに一致するか、ノードから報告がありません。',
+        'unmatched_register' => '監視対象サイトとして登録',
+        'unmatched_registered' => ':name に登録済み。登録前のリクエストは未紐付けのまま残ります',
+        'unmatched_registered_paused' => ':name に登録済みですが一時停止中のため、新しいリクエストも未紐付けになります',
+        'unmatched_not_registrable' => 'IP アドレス、localhost、ドットを含まないホスト名は登録できません',
+        'unmatched_register_super_only' => 'このドメインはスーパー管理者が登録する必要があります',
+        'site_prefilled' => '未紐付けの一覧から :domain を入力しました。顧客名を入力して保存してください。保存後に報告されたリクエストだけがこのサイトに紐付き、登録前のリクエストは未紐付けのまま残ります。',
+        'export_csv' => '日次 CSV をエクスポート',
     ],
 ]);

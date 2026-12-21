@@ -88,7 +88,7 @@ class AdminPtBrLocaleCoverageTest extends TestCase
         $englishSource = File::get(lang_path('en/admin.php'));
         $this->assertSame(1, preg_match('/^    \'crawler_monitor\' => \\[(.*?)^    \\],/ms', $englishSource, $englishModule));
         preg_match_all('/^        \'([^\']+)\' =>/m', $englishModule[1], $englishKeys);
-        $this->assertCount(147, $englishKeys[1]);
+        $this->assertCount(154, $englishKeys[1]);
         foreach (['en', 'es', 'ja', 'pt_BR', 'ru', 'zh_CN', 'zh_TW'] as $locale) {
             $source = File::get(lang_path($locale.'/admin.php'));
             $this->assertSame(1, preg_match('/^    \'crawler_monitor\' => \\[(.*?)^    \\],/ms', $source, $module), $locale);

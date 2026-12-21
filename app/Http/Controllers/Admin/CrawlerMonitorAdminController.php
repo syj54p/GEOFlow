@@ -9,6 +9,7 @@ use App\Services\GeoFlow\CrawlerMonitor\CrawlerMonitorQueryService;
 use App\Support\AdminWeb;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * 全网 AI 爬虫遥测监管后台：运营者的只读汇总视图。
@@ -56,7 +57,26 @@ class CrawlerMonitorAdminController extends Controller
             'summary' => $this->queries->unmatchedSummary($range),
             'hosts' => $this->queries->getUnmatchedHosts($range, $limit),
             'serverNames' => $this->queries->serverDirectory(),
+            'registeredDomains' => $this->queries->registeredDomainDirectory(),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $range = $this->range($request);
+        $monitoredSiteId = $this->monitoredSiteId($request);
+        $trend = $this->queries->getGlobalOverview($range, $monitoredSiteId)['daily_trend'];
+        $columns = ['date', 'total', 'live_rag_fetch', 'search_index', 'training', 'scraper_tool', 'mixed', 'other_ai', 'bytes', 'errors'];
+        $filename = sprintf('crawler-monitor-daily-%s-%s%s.csv', $range['date_from'], $range['date_to'], $monitoredSiteId !== null ? '-site-'.$monitoredSiteId : '');
+
+        return response()->streamDownload(function () use ($trend, $columns): void {
+            $stream = fopen('php://output', 'w');
+            fputcsv($stream, $columns, ',', '"', '');
+            foreach ($trend as $day) {
+                fputcsv($stream, array_map(static fn (string $column) => $day[$column] ?? 0, $columns), ',', '"', '');
+            }
+            fclose($stream);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /**

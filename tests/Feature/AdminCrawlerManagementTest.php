@@ -342,6 +342,164 @@ class AdminCrawlerManagementTest extends TestCase
         $this->assertDatabaseCount('crawler_monitored_sites', 1);
     }
 
+    public function test_unmatched_registration_follows_the_rendered_link_and_attributes_only_new_reports(): void
+    {
+        $this->server();
+        $this->ingest('original-token')->assertStatus(202);
+        $this->actingAs($this->admin(), 'admin');
+        $page = $this->get(route('admin.crawler-monitor.unmatched'))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($page->getContent());
+        $links = (new \DOMXPath($document))->query('//a[@data-unmatched-register="alpha.test"]');
+        $this->assertSame(1, $links->length);
+        $form = $this->get($links->item(0)->getAttribute('href'))->assertOk()
+            ->assertSee('data-crawler-site-prefilled="alpha.test"', false);
+        $this->assertDatabaseCount('crawler_monitored_sites', 0);
+        @$document->loadHTML($form->getContent());
+        $xpath = new \DOMXPath($document);
+        $domain = $xpath->query('//input[@name="primary_domain"]')->item(0)->getAttribute('value');
+        $this->assertSame('alpha.test', $domain);
+        $action = $xpath->query('//form[.//input[@name="primary_domain"]]')->item(0)->getAttribute('action');
+        $this->post($action, [...$this->siteInput(), 'primary_domain' => $domain])->assertRedirect();
+        $site = CrawlerMonitoredSite::query()->sole();
+        $this->ingest('original-token')->assertStatus(202);
+        $this->assertSame(1, CrawlerEventRaw::query()->whereNull('monitored_site_id')->where('is_unmatched', true)->count());
+        $this->assertSame(1, CrawlerEventRaw::query()->where('monitored_site_id', $site->id)->where('is_unmatched', false)->count());
+        $this->assertSame(1, CrawlerDailyStat::query()->sole()->request_count);
+        $this->get(route('admin.crawler-monitor.unmatched'))->assertOk()
+            ->assertViewHas('summary', ['hits' => 1, 'hosts' => 1])
+            ->assertSee('data-unmatched-registered="'.$site->id.'"', false)
+            ->assertDontSee('data-unmatched-register="alpha.test"', false);
+    }
+
+    public function test_ordinary_admins_cannot_follow_or_see_unmatched_registration_actions(): void
+    {
+        $this->server();
+        $this->ingest('original-token')->assertStatus(202);
+        $this->actingAs($this->admin('admin'), 'admin');
+        $this->get(route('admin.crawler-monitor.unmatched'))->assertOk()
+            ->assertSee('data-unmatched-host="alpha.test"', false)
+            ->assertDontSee('data-unmatched-register=', false);
+        $this->get(route('admin.crawler-monitor.sites.create', ['primary_domain' => 'alpha.test']))->assertForbidden();
+        $this->assertDatabaseCount('crawler_monitored_sites', 0);
+    }
+
+    public function test_ip_local_hosts_and_registered_aliases_do_not_offer_duplicate_registration(): void
+    {
+        $this->server();
+        foreach (['203.0.113.7', 'localhost', 'paused.test', 'alias.test', 'stray.test'] as $host) {
+            $this->ingest('original-token', $host)->assertStatus(202);
+        }
+        $paused = $this->site(['primary_domain' => 'paused.test', 'status' => 'paused']);
+        $owner = $this->site(['primary_domain' => 'owner.test', 'domain_aliases' => ['alias.test']]);
+        $this->actingAs($this->admin(), 'admin');
+        $page = $this->get(route('admin.crawler-monitor.unmatched'))->assertOk()
+            ->assertSee('data-unmatched-registered="'.$paused->id.'"', false)
+            ->assertSee('data-unmatched-registered="'.$owner->id.'"', false)
+            ->assertSee(__('admin.crawler_monitor.unmatched_registered_paused', ['name' => $paused->customer_name]));
+        $document = new \DOMDocument;
+        @$document->loadHTML($page->getContent());
+        $links = (new \DOMXPath($document))->query('//a[@data-unmatched-register]');
+        $this->assertSame(1, $links->length);
+        $this->assertSame('stray.test', $links->item(0)->getAttribute('data-unmatched-register'));
+        $this->assertSame(5, CrawlerEventRaw::query()->where('is_unmatched', true)->count());
+    }
+
+    public function test_site_prefill_normalizes_valid_domains_and_ignores_unusable_query_input(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+        $this->get(route('admin.crawler-monitor.sites.create', ['primary_domain' => 'https://EXAMPLE.test:443/docs']))
+            ->assertOk()->assertViewHas('prefilledDomain', 'example.test')
+            ->assertSee('value="example.test"', false);
+        foreach (['203.0.113.7', 'localhost', '<script>alert(1)</script>', ['alpha.test']] as $input) {
+            $this->get(route('admin.crawler-monitor.sites.create', ['primary_domain' => $input]))
+                ->assertOk()->assertViewHas('prefilledDomain', null)
+                ->assertDontSee('data-crawler-site-prefilled=', false)
+                ->assertDontSee('<script>alert(1)</script>', false);
+        }
+        $this->assertDatabaseCount('crawler_monitored_sites', 0);
+    }
+
+    public function test_operator_journey_uses_session_forms_without_a_management_api_token(): void
+    {
+        $this->travelTo(new \DateTimeImmutable('2026-12-21 12:00:00'));
+        $this->auditTable();
+        $admin = $this->admin();
+        $this->app['env'] = 'local';
+        $csrf = 'stage-c-session-csrf';
+        $this->withSession(['_token' => $csrf])->post(route('admin.login.attempt'), [
+            '_token' => $csrf, 'username' => $admin->username, 'password' => 'test-password', 'remember' => '0',
+        ])->assertRedirect(route('admin.dashboard'));
+        $csrf = session()->token();
+        $this->get(route('admin.crawler-monitor.servers.create'))->assertOk();
+        $deployment = $this->post(route('admin.crawler-monitor.servers.store'), ['_token' => $csrf, ...$this->serverInput()])->assertOk();
+        $plain = $this->responseToken($deployment);
+        $deployment->assertSee('id="crawler-copy-linux_baota_command"', false)
+            ->assertSee('id="crawler-copy-windows_baota_command"', false)
+            ->assertSee('id="crawler-copy-cron_fallback_command"', false);
+        $this->ingest($plain)->assertStatus(202)->assertJsonPath('data.accepted_count', 1);
+        $page = $this->get(route('admin.crawler-monitor.unmatched'))->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($page->getContent());
+        $links = (new \DOMXPath($document))->query('//a[@data-unmatched-register="alpha.test"]');
+        $this->assertSame(1, $links->length);
+        $this->get($links->item(0)->getAttribute('href'))->assertOk()->assertSee('value="alpha.test"', false);
+        $this->post(route('admin.crawler-monitor.sites.store'), ['_token' => $csrf, ...$this->siteInput()])->assertRedirect();
+        $site = CrawlerMonitoredSite::query()->sole();
+        $this->ingest($plain)->assertStatus(202)->assertJsonPath('data.accepted_count', 1);
+        $this->get(route('admin.crawler-monitor.index', ['period' => '1d', 'monitored_site_id' => $site->id]))
+            ->assertOk()->assertSee('GPTBot')->assertSee('/docs')
+            ->assertViewHas('overview', fn (array $data): bool => $data['summary']['total_requests'] === 1
+                && $data['daily_trend'][0]['total'] === 1 && $data['fleet']['unmatched_hits'] === 1);
+        $this->get(route('admin.crawler-monitor.unmatched'))->assertOk()->assertViewHas('summary', ['hits' => 1, 'hosts' => 1]);
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+        $this->assertStringNotContainsString($plain, json_encode(session()->all(), JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString($plain, AdminActivityLog::query()->get()->toJson());
+        fwrite(STDOUT, "\nCHAIN login=302 server-form=200 server-create=200 commands=3 token=once ingest-before=202 unmatched-link=1 prefill=200 site-create=302 ingest-after=202 daily=1 historical-unmatched=1 management-api-tokens=0 csrf=enabled\n");
+    }
+
+    public function test_csv_export_matches_the_selected_site_and_custom_dates_without_exposing_credentials(): void
+    {
+        $this->travelTo(new \DateTimeImmutable('2026-12-20 12:00:00'));
+        $server = $this->server();
+        $alpha = $this->site();
+        $this->site(['primary_domain' => 'beta.test']);
+        $this->ingest('original-token')->assertStatus(202);
+        $this->travelTo(new \DateTimeImmutable('2026-12-21 12:00:00'));
+        $this->ingest('original-token')->assertStatus(202);
+        $this->ingest('original-token', 'beta.test')->assertStatus(202);
+        $this->actingAs($this->admin('admin'), 'admin');
+        $query = ['date_from' => '2026-12-20', 'date_to' => '2026-12-21', 'monitored_site_id' => $alpha->id];
+        $response = $this->get(route('admin.crawler-monitor.export', $query))->assertOk()->assertStreamed()
+            ->assertDownload('crawler-monitor-daily-2026-12-20-2026-12-21-site-'.$alpha->id.'.csv')
+            ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $content = $response->streamedContent();
+        $this->assertSame([
+            'date,total,live_rag_fetch,search_index,training,scraper_tool,mixed,other_ai,bytes,errors',
+            '2026-12-20,1,0,0,1,0,0,0,0,0', '2026-12-21,1,0,0,1,0,0,0,0,0',
+        ], explode("\n", trim(str_replace("\r\n", "\n", $content))));
+        $this->assertStringNotContainsString($server->ingest_token_hash, $content);
+        $this->assertStringNotContainsString('original-token', $content);
+        $this->get(route('admin.crawler-monitor.index', $query))->assertOk()->assertSee(route('admin.crawler-monitor.export', $query));
+        $this->assertSame('download', app(AdminUiRegistry::class)->routeClassification('admin.crawler-monitor.export'));
+        $this->assertFalse(app(AdminUiRegistry::class)->shouldRememberRoute('admin.crawler-monitor.export'));
+    }
+
+    public function test_csv_export_requires_login_and_renders_zero_daily_rows_for_an_empty_site(): void
+    {
+        $this->travelTo(new \DateTimeImmutable('2026-12-21 12:00:00'));
+        $this->get(route('admin.crawler-monitor.export'))->assertRedirect(route('admin.login'));
+        $this->actingAs($this->admin('admin'), 'admin');
+        $response = $this->get(route('admin.crawler-monitor.export', ['period' => '1d', 'monitored_site_id' => 999]))
+            ->assertOk()->assertStreamed();
+        $this->assertSame([
+            'date,total,live_rag_fetch,search_index,training,scraper_tool,mixed,other_ai,bytes,errors',
+            '2026-12-21,0,0,0,0,0,0,0,0,0',
+        ], explode("\n", trim(str_replace("\r\n", "\n", $response->streamedContent()))));
+        $this->assertDatabaseCount('crawler_servers', 0);
+        $this->assertDatabaseCount('crawler_monitored_sites', 0);
+    }
+
     private function managementRequests(): array
     {
         return [
@@ -394,11 +552,11 @@ class AdminCrawlerManagementTest extends TestCase
         return $match[0];
     }
 
-    private function ingest(string $token): TestResponse
+    private function ingest(string $token, string $host = 'alpha.test'): TestResponse
     {
         return $this->call('POST', '/api/v1/crawler-telemetry/ingest', [], [], [], [
             'CONTENT_TYPE' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer '.$token,
-        ], json_encode([['time' => now()->toIso8601String(), 'host' => 'alpha.test', 'uri' => '/docs', 'status' => 200, 'ua' => 'GPTBot/1.2']], JSON_THROW_ON_ERROR));
+        ], json_encode([['time' => now()->toIso8601String(), 'host' => $host, 'uri' => '/docs', 'status' => 200, 'ua' => 'GPTBot/1.2']], JSON_THROW_ON_ERROR));
     }
 
     private function auditTable(): void

@@ -7624,5 +7624,12 @@ return [
         'unmatched_limit' => 'Rows',
         'unmatched_empty_title' => 'No unmatched requests',
         'unmatched_empty_hint' => 'Every crawler request in this range matched a registered site, or no server reported data.',
+        'unmatched_register' => 'Register as monitored site',
+        'unmatched_registered' => 'Registered to :name; requests from before registration stay in the unmatched bucket',
+        'unmatched_registered_paused' => 'Registered to :name, but the site is paused, so new requests still go to the unmatched bucket',
+        'unmatched_not_registrable' => 'IP addresses, localhost and hostnames without a dot cannot be registered',
+        'unmatched_register_super_only' => 'A super administrator must register this domain',
+        'site_prefilled' => ':domain was prefilled from the unmatched bucket. Add the customer name and save. Only requests reported after saving are attributed to this site; earlier requests stay in the unmatched bucket.',
+        'export_csv' => 'Export daily CSV',
     ],
 ];

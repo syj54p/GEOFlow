@@ -308,6 +308,27 @@ final class CrawlerMonitorQueryService
     }
 
     /**
+     * 已登记域名（主域名与别名，不分状态）→ 所属站点，供未归属列表区分「待登记」与「历史残留 / 已暂停」。
+     *
+     * @return array<string, array{id: int, customer_name: string, status: string}>
+     */
+    public function registeredDomainDirectory(): array
+    {
+        $directory = [];
+        foreach (CrawlerMonitoredSite::query()->orderBy('id')->get(['id', 'customer_name', 'primary_domain', 'domain_aliases', 'status']) as $site) {
+            foreach ($site->allNormalizedDomains() as $domain) {
+                $directory[$domain] ??= [
+                    'id' => (int) $site->id,
+                    'customer_name' => (string) $site->customer_name,
+                    'status' => (string) $site->status,
+                ];
+            }
+        }
+
+        return $directory;
+    }
+
+    /**
      * @param  list<int>  $monitoredSiteIds
      * @param  array{period: string, date_from: string, date_to: string, days: int}  $range
      * @return array<string, mixed>

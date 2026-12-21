@@ -24,11 +24,20 @@ class CrawlerSiteAdminController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $prefill = is_string($request->query('primary_domain'))
+            ? DomainNormalizer::normalizeSiteDomain($request->query('primary_domain'))
+            : null;
+
         return view('admin.crawler-monitor.site-form', [
             ...$this->page('site_create'),
-            'site' => new CrawlerMonitoredSite(['status' => CrawlerMonitoredSite::STATUS_ACTIVE, 'strip_query_params' => true]),
+            'site' => new CrawlerMonitoredSite([
+                'status' => CrawlerMonitoredSite::STATUS_ACTIVE,
+                'strip_query_params' => true,
+                'primary_domain' => $prefill,
+            ]),
+            'prefilledDomain' => $prefill,
         ]);
     }
 

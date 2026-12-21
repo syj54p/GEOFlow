@@ -1241,5 +1241,12 @@ return array_replace_recursive($base, [
         'unmatched_limit' => 'Filas',
         'unmatched_empty_title' => 'No hay peticiones sin atribuir',
         'unmatched_empty_hint' => 'Todas las peticiones del periodo coincidieron con un sitio registrado, o ningún servidor informó datos.',
+        'unmatched_register' => 'Registrar como sitio supervisado',
+        'unmatched_registered' => 'Registrado en :name; las peticiones anteriores al registro siguen sin atribuir',
+        'unmatched_registered_paused' => 'Registrado en :name, pero el sitio está pausado y las nuevas peticiones siguen sin atribuir',
+        'unmatched_not_registrable' => 'No se pueden registrar direcciones IP, localhost ni nombres de host sin punto',
+        'unmatched_register_super_only' => 'Un superadministrador debe registrar este dominio',
+        'site_prefilled' => 'Se ha rellenado :domain desde las peticiones sin atribuir. Añade el nombre del cliente y guarda. Solo las peticiones recibidas después de guardar se atribuyen a este sitio; las anteriores siguen sin atribuir.',
+        'export_csv' => 'Exportar CSV diario',
     ],
 ]);

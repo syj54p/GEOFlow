@@ -7433,6 +7433,13 @@ return array_replace_recursive($base, [
         'unmatched_limit' => 'Linhas',
         'unmatched_empty_title' => 'Nenhuma requisição sem correspondência',
         'unmatched_empty_hint' => 'Todas as requisições do período corresponderam a um site cadastrado, ou nenhum servidor reportou dados.',
+        'unmatched_register' => 'Cadastrar como site monitorado',
+        'unmatched_registered' => 'Cadastrado em :name; as requisições anteriores ao cadastro continuam no grupo sem correspondência',
+        'unmatched_registered_paused' => 'Cadastrado em :name, mas o site está pausado e as novas requisições continuam sem correspondência',
+        'unmatched_not_registrable' => 'Endereços IP, localhost e nomes de host sem ponto não podem ser cadastrados',
+        'unmatched_register_super_only' => 'Um superadministrador precisa cadastrar este domínio',
+        'site_prefilled' => ':domain foi preenchido a partir do grupo sem correspondência. Informe o nome do cliente e salve. Somente as requisições recebidas depois de salvar serão atribuídas a este site; as anteriores continuam sem correspondência.',
+        'export_csv' => 'Exportar CSV diário',
     ],
 ], [
     'articles' => [

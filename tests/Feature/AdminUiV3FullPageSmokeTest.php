@@ -170,7 +170,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
 
         $this->assertCount(4, $routesByClassification->get('special', collect()));
         $this->assertCount(3, $routesByClassification->get('redirect', collect()));
-        $this->assertCount(10, $routesByClassification->get('download', collect()));
+        $this->assertCount(11, $routesByClassification->get('download', collect()));
         $this->assertCount(43, $routesByClassification->get('endpoint', collect()));
 
         $this->get(route('admin.login'))

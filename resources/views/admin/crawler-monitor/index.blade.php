@@ -127,6 +127,11 @@
                     <a href="{{ route('admin.crawler-monitor.index') }}" class="inline-flex min-h-10 items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700">
                         {{ __('admin.button.clear') }}
                     </a>
+                    <a href="{{ route('admin.crawler-monitor.export', array_filter(['period' => $period, 'date_from' => $dateFrom, 'date_to' => $dateTo, 'monitored_site_id' => $monitoredSiteId])) }}" data-crawler-monitor-export
+                       class="inline-flex min-h-10 items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700">
+                        <i data-lucide="download" class="mr-1.5 h-4 w-4"></i>
+                        {{ __('admin.crawler_monitor.export_csv') }}
+                    </a>
                 </form>
             </div>
             @if($range['period'] === 'custom')

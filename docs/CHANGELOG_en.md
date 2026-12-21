@@ -2,6 +2,15 @@
 
 This document tracks user-facing updates in the public repository. For future GitHub pushes, update this file together with the Chinese version in `CHANGELOG.md`.
 
+## 2026-12-21
+
+### Crawler monitoring operations UI (unreleased)
+
+- Admin pages delivered: every administrator can read the global overview, collector servers, monitored sites and unmatched hosts. Super administrators can register and edit servers, obtain one-time ingest credentials and Linux/Windows/cron deployment text, rotate credentials, and maintain sites and domain aliases.
+- Unmatched domains link directly to a prefilled site registration form. Registration affects subsequent reports only; historical unmatched requests remain unchanged. Registered primary domains, aliases and paused sites show their existing ownership; IP addresses, localhost and hostnames without a dot do not offer registration.
+- Daily aggregates support 1/7/30-day and custom ranges, with CSV downloads using the current site and date filters. Exports contain no ingest credentials, raw IP addresses or raw requests. All seven locales are covered.
+- This delivery runs no business-database migrations or writes and performs no push or deployment. Customer self-service admin pages still require separate authorization for site ownership and database changes.
+
 ## 2026-12-19
 
 ### AI crawler monitoring and GEO diagnosis upgrades (unreleased)

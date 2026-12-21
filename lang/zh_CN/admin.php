@@ -7949,5 +7949,12 @@ return [
         'unmatched_limit' => '显示条数',
         'unmatched_empty_title' => '没有未归属请求',
         'unmatched_empty_hint' => '该区间内所有采集请求都匹配到了已登记站点，或节点尚未上报数据。',
+        'unmatched_register' => '登记为被监管站点',
+        'unmatched_registered' => '已登记到 :name，登记前的请求仍留在隔离桶',
+        'unmatched_registered_paused' => '已登记到 :name，但站点已暂停，新请求仍进隔离桶',
+        'unmatched_not_registrable' => 'IP、localhost 或不含点号的主机名不能登记',
+        'unmatched_register_super_only' => '需超级管理员登记',
+        'site_prefilled' => '已从未归属域名预填 :domain。补全客户名称后保存；保存后的新上报才会归属到该站点，登记前的请求仍留在隔离桶。',
+        'export_csv' => '导出日聚合 CSV',
     ],
 ];

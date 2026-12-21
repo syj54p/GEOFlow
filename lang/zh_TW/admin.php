@@ -7436,5 +7436,12 @@ return [
         'unmatched_limit' => '顯示筆數',
         'unmatched_empty_title' => '沒有未歸屬請求',
         'unmatched_empty_hint' => '該區間內所有採集請求都比對到已登記網站，或節點尚未上報資料。',
+        'unmatched_register' => '登記為受監管網站',
+        'unmatched_registered' => '已登記到 :name，登記前的請求仍留在隔離桶',
+        'unmatched_registered_paused' => '已登記到 :name，但網站已暫停，新請求仍進隔離桶',
+        'unmatched_not_registrable' => 'IP、localhost 或不含點號的主機名稱不能登記',
+        'unmatched_register_super_only' => '需超級管理員登記',
+        'site_prefilled' => '已從未歸屬網域預填 :domain。補全客戶名稱後儲存；儲存後的新上報才會歸屬到該網站，登記前的請求仍留在隔離桶。',
+        'export_csv' => '匯出日彙總 CSV',
     ],
 ];

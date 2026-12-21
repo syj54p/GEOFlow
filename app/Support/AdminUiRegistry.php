@@ -470,7 +470,7 @@ final class AdminUiRegistry
             ],
             'special' => ['admin.site-settings.themes.preview.frame', 'admin.site-settings.theme-packages.preview.frame', 'admin.login', 'admin.site-settings.theme-replications.preview'],
             'download' => [
-                'admin.link-pool.dashboard.csv',
+                'admin.link-pool.dashboard.csv', 'admin.crawler-monitor.export',
                 'admin.url-changes.download',
                 'admin.leads.export', 'admin.manual-publications.export',
                 'admin.articles.batch.export-markdown.download',

@@ -2,6 +2,8 @@
 
 @php
     $serverNames = $serverNames ?? [];
+    $registeredDomains = $registeredDomains ?? [];
+    $canRegister = auth('admin')->user()->canManageProtectedWorkflows();
 @endphp
 
 @section('content')
@@ -80,6 +82,7 @@
                                 <th class="px-6 py-3">{{ __('admin.crawler_monitor.col_last_bot') }}</th>
                                 <th class="px-6 py-3">{{ __('admin.crawler_monitor.col_source_server') }}</th>
                                 <th class="px-6 py-3">{{ __('admin.crawler_monitor.col_last_seen') }}</th>
+                                <th class="px-6 py-3">{{ __('admin.crawler_monitor.actions') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100 bg-white">
@@ -99,6 +102,27 @@
                                         {{ $row['last_server_id'] && isset($serverNames[$row['last_server_id']]) ? $serverNames[$row['last_server_id']] : __('admin.crawler_monitor.value_unknown') }}
                                     </td>
                                     <td class="px-6 py-4 text-xs text-gray-500">{{ $row['last_seen_at'] ? \Illuminate\Support\Carbon::parse($row['last_seen_at'])->format('Y-m-d H:i') : __('admin.crawler_monitor.value_empty') }}</td>
+                                    @php
+                                        $registrable = \App\Services\GeoFlow\CrawlerMonitor\DomainNormalizer::normalizeSiteDomain($row['host']);
+                                        $owner = $registeredDomains[$row['host']] ?? null;
+                                    @endphp
+                                    <td class="px-6 py-4 text-sm">
+                                        @if($owner !== null)
+                                            <span class="text-gray-600" data-unmatched-registered="{{ $owner['id'] }}">{{ __($owner['status'] === 'active' ? 'admin.crawler_monitor.unmatched_registered' : 'admin.crawler_monitor.unmatched_registered_paused', ['name' => $owner['customer_name']]) }}</span>
+                                            @if($canRegister)
+                                                <a href="{{ route('admin.crawler-monitor.sites.edit', ['monitoredSiteId' => $owner['id']]) }}" class="ml-2 text-blue-700 underline">{{ __('admin.crawler_monitor.edit') }}</a>
+                                            @endif
+                                        @elseif($registrable === null)
+                                            <span class="text-gray-500">{{ __('admin.crawler_monitor.unmatched_not_registrable') }}</span>
+                                        @elseif($canRegister)
+                                            <a href="{{ route('admin.crawler-monitor.sites.create', ['primary_domain' => $registrable]) }}" data-unmatched-register="{{ $registrable }}"
+                                               class="inline-flex min-h-9 items-center whitespace-nowrap rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white">
+                                                <i data-lucide="plus" class="mr-1 h-4 w-4"></i>{{ __('admin.crawler_monitor.unmatched_register') }}
+                                            </a>
+                                        @else
+                                            <span class="text-gray-500">{{ __('admin.crawler_monitor.unmatched_register_super_only') }}</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

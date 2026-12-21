@@ -114,7 +114,7 @@
 | Skill 集成（对外 API） | — | `app/Services/SkillIntegration/`（SkillManager / BaseSkill / GeoOptimizationSkill / QualityEvaluationSkill / SkillResult）、`app/Http/Controllers/Api/SkillController.php` | 无 |
 | 线下实体主数据 + 站点表层投影（本次新增） | 内容组 → 线下实体（`admin.local-entities.*`） | `app/Models/LocalEntity{,Revision,Confirmation}.php`、`app/Services/LocalEntity/`（LocalEntityService / EntitySurfaceDigest / EntitySchemaProjector / EntityConsistencyAuditor / EntityAuditRunner）、`app/Support/LocalEntity/`、`app/Http/Controllers/Admin/LocalEntityAdminController.php`、`app/Http/Controllers/Site/LocationController.php`、`routes/local_entity.php`（由 `LocalEntityServiceProvider` 自行挂载，不经 `routes/web.php`）；文章 JSON-LD 收敛到 `app/Support/Site/ArticleSchemaPresenter.php`，26 个模板包的 `article.blade.php` 改为调用它 | `2026_12_18_090000_create_local_entities_table` |
 | 多租户/知识库隔离（K1–K7、Phase 1–8） | 站点筛选选择器 | `ced37ed`/`26c1b24`/`9175d71`（`api.tenant` 中间件、检索链路 `visibleTo` 防线）、`700a543`（Admin 站点筛选）、`f3cdbde`（品牌监测数据错标修复） | `2026_11_07_000001_add_site_id_to_personal_access_tokens_table`、`2026_11_08_000001_add_site_id_to_knowledge_bases_table` |
-| 全网 AI 爬虫遥测监管（2026-12-19 入库） | **暂无后台页面**，只有对外 API 与客户机采集脚本 | 接收网关 `app/Http/Controllers/Api/V1/CrawlerIngestController.php` + 独立鉴权 `app/Http/Middleware/AuthenticateCrawlerServer.php`（Token 只存 sha256，明文仅签发时展示一次）；异步入库与日级预聚合 `app/Services/GeoFlow/CrawlerMonitor/CrawlerIngestService.php`、`app/Support/Analytics/AiBotClassifier.php`、`DomainNormalizer.php`；租户只读与运维总控 `CrawlerMonitorApiController.php`/`CrawlerMonitorQueryService.php`（scope 分 `crawler-monitor:read` / `crawler-monitor:manage`）；装机与降级 `deploy-scripts/crawler-agent/`（Nginx 分流 + Vector 批量上报 / cron 降级）；清理 `geoflow:prune-crawler-raw-events`（默认留 14 天原始明细，日聚合不删） | `2026_12_01_000001_create_crawler_telemetry_tables`（5 张表）——**生产升级需跑迁移并为 Horizon 起 `crawler-ingest` 队列** |
+| 全网 AI 爬虫遥测监管（后端 2026-12-19，后台 A/B/C 2026-12-21） | **后台页面已交付**：全网总览 / 采集服务器 / 被监管站点 / 未归属域名；超管一键登记、一次性凭证与装机文本，普通管理员只读，支持当前站点与日期日聚合 CSV。独立 `routes/crawler_monitor.php` + `CrawlerMonitorServiceProvider`，沿用 `AdminUiRegistry` 与七语种 | 接收网关 `app/Http/Controllers/Api/V1/CrawlerIngestController.php` + 独立鉴权 `app/Http/Middleware/AuthenticateCrawlerServer.php`（Token 只存 sha256，明文仅签发时展示一次）；异步入库与日级预聚合 `app/Services/GeoFlow/CrawlerMonitor/CrawlerIngestService.php`、`app/Support/Analytics/AiBotClassifier.php`、`DomainNormalizer.php`；租户只读与运维总控 `CrawlerMonitorApiController.php`/`CrawlerMonitorQueryService.php`（scope 分 `crawler-monitor:read` / `crawler-monitor:manage`）；装机与降级 `deploy-scripts/crawler-agent/`（Nginx 分流 + Vector 批量上报 / cron 降级）；清理 `geoflow:prune-crawler-raw-events`（默认留 14 天原始明细，日聚合不删） | `2026_12_01_000001_create_crawler_telemetry_tables`（5 张表）——**生产升级需跑迁移并为 Horizon 起 `crawler-ingest` 队列** |
 
 另有 **GEO 批次一的其余面**（AI 爬虫分层 robots `RobotsPolicy`、llms 信噪比审计 `TG-01`、@graph 校验 `SchemaOrgChecker`、生成侧统一走 `SchemaGraphBuilder::normalizeToGraph`、诊断器注册 `ContentSamenessDiagnosisChecker`）已于 2026-12-19 全部入库；重复度检测本体 `app/Services/GeoFlow/ContentSamenessChecker.php` 同日稍早随「首段散文」修复入库（它此前一直是未跟踪文件，基座来自别的会话）。
 
@@ -305,8 +305,76 @@ vendor/bin/phpunit --filter test_every_v3_shell_page_renders_with_review_fixture
 | 14 | **全量 Feature 批必须串行跑**（2026-12-19 实测踩到） | `Storage::fake('local')` 的测试盘落在仓库共享路径 `storage/framework/testing/disks/local/`。两个 phpunit 进程并发跑模板修订类用例时，A 的清理会删掉 B 正在读的修订文件 ⇒ `file_get_contents(...revisions/<uuid>/...blade.php): Failed to open stream`、期望 200 变 404。当天一轮里同时挂着两个写手，汇总出现 `rows=74 expect=38`，其中 4 条非绿全是这个原因，不是代码红 | 批跑脚本自带 `rows == expect` 自检，不等就**整轮作废重跑**，不要挑单条判读；日志与汇总文件按批次命名空间分开，避免复用同名 `ten_*.log` |
 | 15 | `AdminDistributionPageTest` 在 HEAD 上就是红的（存量，与本批无关） | 该套件里 2 条用例挂在同一症状：导出后的目标站点包用 `php -S` 起子进程后，`GET /robots.txt` 与 `GET /permalink-<slug>.html` 都返回 **404**（`tests/Feature/AdminDistributionPageTest.php:3206`、`:3326`），汇总 `Tests: 96, Assertions: 961, Errors: 1, Failures: 1`。定责证据（2026-12-19，三段串行）：带爬虫/批次一改动跑 8.2 = 同样数字；把 13 个在飞件逐个还原到 `d162dbd8` 后跑 8.3 = **同样数字**；还原复跑 = 同样数字。断言数一模一样说明这批改动完全没碰到该套件的执行面 | 属存量缺陷，另案处理（怀疑方向：包内静态文件落盘时机与 `php -S` 无 router 的 404 语义，不是 `RobotsPolicy` 内容本身——该用例断言的是包内自带的 robots 渲染器）。**别把它记成「本批引入的红」**；修复前跑全量批以 `1E+1F` 为该套件的已知基线 |
 | 16 | ~~对外 API 台账与更新日志落后于路由~~ **已补齐 2026-12-19** | 台账由 `scripts/export-management-coverage.php` 生成，口径是 **`admin.*` 后台路由 + CLI/运维操作注册表**，不含 `api.v1.*` 对外接口——所以 11 月的 `geo-diagnosis`/`brand-monitor` 与本次的 `crawler-monitor` 三组端点从来不在里面，这不是漏项而是口径。真正的漏项是 `docs/api/management-coverage.json` 停留在 2026-10-31，落后了本机已提交的后台路由 | 已重跑导出：`{"admin_routes":503,"legacy_operations":39,"management_operations":24}`，并用脚本自带的 `--check` 模式复验（rc=0，与代码同步）；变更 1 个文件 `+739/-10`，全是后台路由条目补录。中英更新日志补 2026-12-19 段（4 条），`.env.example`/`.env.prod.example` 补 10 个新变量（爬虫 7 + 抓取策略 3），两份都用 phpdotenv 实际解析过。**遗留**：台账没有测试闸门，下次动后台路由仍会悄悄过期；`api.v1` 对外接口至今没有机器可读台账 |
-| 17 | 本机数据库落后于已提交迁移 | `php artisan migrate:status` 在本机（`geo_flow` @ 25433，PostgreSQL 17）显示 **2 笔 Pending**：`2026_12_01_000001_create_crawler_telemetry_tables` 与 **`2026_12_18_090000_create_local_entities_table`（线下实体，12-18 就提交了却从未在本机落库）**。另外本机 `D:\pgsql17` 实例默认没启动，只有宝塔的 pgsql16（5432）在跑，连不上时先跑 `D:\pgsql17\pg-start.bat` | 2026-12-19 按授权只跑了爬虫这一笔（`--path` 限定，batch 8），建表后逐表核对列数 20/15/15/10/14；并用真实 PostgreSQL 跑通运行时冒烟：同一批次连续上报两次后，日聚合按主键累加而非覆盖（请求数累计为 2），未匹配域名留在隔离明细（1 条）、无法识别的 UA 计入跳过（1 条），跑完按主键清理，服务器/站点/明细/日聚合/热词五个计数全为 0。**线下实体那笔仍未落库**，等你决定是否补。**生产侧上线清单**：跑迁移 → 起 `crawler-ingest` 队列消费者 → 用 `geoflow:crawler-server-create` 或运维接口为每台客户机签发上报凭证 → 客户机装采集端；只改配置不改代码的开关是 `.env` 里那 10 个新变量。**后台页仍是缺口**（运营侧目前只能拿 API Token 打接口），接手文档已落 `docs/plans/2026-12-19-crawler-monitor-admin-handoff.md` |
-| 18 | **后台 shell 页总数是写死断言，新增后台页面必然踩红** | `tests/Feature/AdminUiV3FullPageSmokeTest.php:101` 用 `assertCount(149, $shellRoutes)` 钉死「分类为 shell 的 GET 后台路由」条数。计数 `149` 是我在 `4e91a67a`（侧栏入口补齐）写的，之后 `02cfa5af` 新增线下实体模块带来 `admin.local-entities.index/create/edit/show` 四条 shell 页却没同步这个数字 ⇒ **当前 HEAD 上该用例就是红的**：`Failed asserting that actual size 153 matches expected size 149`（实跑于 2026-12-19，8.2 CLI，单用例 1 test / 1 assertion）。定序证据：`git merge-base --is-ancestor 4e91a67a 02cfa5af` 返回真 | 这是**约定缺陷不是逻辑缺陷**：任何新增后台页都要手动改这个数字，而它不会因为别人加了页面而通知后来者。**建议**改成动态基线（例如从清单文件读期望值，或断言「集合等于快照」并把快照纳入版本控制），否则每个并行窗口都要重新踩一遍。**当前处置**：把起点记为 153，改断言时在提交说明里写清增减由谁贡献；不要为了变绿去删页面 |
+| 17 | 本机数据库落后于已提交迁移 | `php artisan migrate:status` 在本机（`geo_flow` @ 25433，PostgreSQL 17）显示 **2 笔 Pending**：`2026_12_01_000001_create_crawler_telemetry_tables` 与 **`2026_12_18_090000_create_local_entities_table`（线下实体，12-18 就提交了却从未在本机落库）**。另外本机 `D:\pgsql17` 实例默认没启动，只有宝塔的 pgsql16（5432）在跑，连不上时先跑 `D:\pgsql17\pg-start.bat` | 2026-12-19 按授权只跑了爬虫这一笔（`--path` 限定，batch 8），建表后逐表核对列数 20/15/15/10/14；并用真实 PostgreSQL 跑通运行时冒烟：同一批次连续上报两次后，日聚合按主键累加而非覆盖（请求数累计为 2），未匹配域名留在隔离明细（1 条）、无法识别的 UA 计入跳过（1 条），跑完按主键清理，服务器/站点/明细/日聚合/热词五个计数全为 0。**线下实体那笔仍未落库**，等你决定是否补。**生产侧上线清单**：跑迁移 → 起 `crawler-ingest` 队列消费者 → 用 `geoflow:crawler-server-create` 或运维接口为每台客户机签发上报凭证 → 客户机装采集端；只改配置不改代码的开关是 `.env` 里那 10 个新变量。**后台缺口已于 2026-12-21 补齐 A/B/C**（A `cdb78259`、B `98b60492`，C 见本段后续交付记录）；登记与维护走管理员会话和 CSRF，装机凭证仅签发响应出现一次，无需管理 API Token。接手文档 `docs/plans/2026-12-19-crawler-monitor-admin-handoff.md` 的历史现状不改写；本批未操作业务数据库，客户自助后台仍待站点归属与数据库变更的单独授权 |
+| 18 | **后台 shell 页总数是写死断言，新增后台页面必然踩红** | `tests/Feature/AdminUiV3FullPageSmokeTest.php:101` 用 `assertCount(149, $shellRoutes)` 钉死「分类为 shell 的 GET 后台路由」条数。计数 `149` 是我在 `4e91a67a`（侧栏入口补齐）写的，之后 `02cfa5af` 新增线下实体模块带来 `admin.local-entities.index/create/edit/show` 四条 shell 页却没同步这个数字 ⇒ **当前 HEAD 上该用例就是红的**：`Failed asserting that actual size 153 matches expected size 149`（实跑于 2026-12-19，8.2 CLI，单用例 1 test / 1 assertion）。定序证据：`git merge-base --is-ancestor 4e91a67a 02cfa5af` 返回真 | 这是**约定缺陷不是逻辑缺陷**：任何新增后台页都要手动改这个数字，而它不会因为别人加了页面而通知后来者。**建议**改成动态基线（例如从清单文件读期望值，或断言「集合等于快照」并把快照纳入版本控制），否则每个并行窗口都要重新踩一遍。**A/B/C 已处置计数**：149 → 153 由线下实体贡献 4；A 两页总览/未归属 → 155；B 服务器/站点管理新增 7 个 GET shell → 162，并补线下实体/服务器/站点的路由参数夹具。C 一键登记复用现有创建页，不新增 shell，CSV 为 download，故 shell 仍 **162**、页面身份 **167**；download GET **10 → 11**，管理台账 **503 → 505（A）→ 518（B）→ 519（C）**，legacy/management 操作始终 39/24。全页骨架单例实际通过 **1 test / 1537 assertions**；不能称整份全页测试绿，辅助流仍有既有缺参异常（见 #19） |
+
+### 2026-12-21 爬虫后台 C 阶段验收补充
+
+- **补录存量红 #19（非本批引入）**：整份 `AdminUiV3FullPageSmokeTest` 的辅助 GET 流在 `admin.articles.ai-quality.optimization.geo-tier` 因缺少文章参数抛 `UrlGenerationException`。B 阶段已用修改前 HEAD 版本重现同一异常；本批仅同步 download 计数 10→11，不修改该文章模块或其夹具。骨架单例通过与整文件存在错误分别报告；分销套件 #15 的 1E+1F 本批未重跑。
+- **交付与授权边界**：P4 已接入 P3 创建表单，GET 仅预填、POST 经现有超管和 CSRF 写入口；登记后新请求归属、旧请求保留隔离状态。历史已登记域名（含别名）显示所属站点，暂停状态显示原因，不再次引导创建。D6 日聚合 CSV 已交付并登记 download；D4 客户自助后台未实现，因站点授权模型与数据库改造未获单独授权。本批无业务数据库操作、无 push、无生产部署。
+- **操作记录与验收范围**：以下为阶段 C 的真实请求记录；PHP 自动化使用真实会话登录、CSRF、上报网关、同步队列与 SQLite `:memory:`。采集端在隔离夹具中模拟，未连接客户机、未安装 Linux/Windows 采集程序，因此不宣称生产装机验收完成。
+
+#### 阶段 C 请求记录与浏览器验收边界
+
+隔离预览监听 `127.0.0.1:18783`，使用真实 Laravel HTTP 内核、内存数据库和专用测试管理员。下面只记录方法、地址与状态码，不记录一次性凭证、Cookie 或表单令牌。创建客户机响应中核对一次性凭证区域及 Linux/Windows/cron 三类安装文本；第一次模拟采集进入未归属桶，从页面实际链接打开预填表单并登记后，第二次模拟采集进入日聚合。
+
+```text
+GET /geo_admin/login 200
+POST /geo_admin/login 302
+GET /geo_admin/crawler-monitor/servers/create 200
+POST /geo_admin/crawler-monitor/servers 200
+POST /api/v1/crawler-telemetry/ingest 202
+GET /geo_admin/crawler-monitor/unmatched 200
+GET /geo_admin/crawler-monitor/sites/create?primary_domain=browser-client.test 200
+POST /geo_admin/crawler-monitor/sites 302
+POST /api/v1/crawler-telemetry/ingest 202
+GET /geo_admin/crawler-monitor/unmatched 200
+GET /geo_admin/crawler-monitor 200
+GET /geo_admin/crawler-monitor/daily.csv 200
+```
+
+实取收据：`database=sqlite::memory: servers=1 sites=1 daily_requests=1 unmatched_requests=1 management_api_tokens=0 token_in_audit=false`。浏览器实读确认：预填主域名为 `browser-client.test`、登记后不再给重复创建链接、历史桶显示已登记归属、总览显示该客户和 GPTBot、CSV 返回日聚合列。
+
+**§6.7 仅完成真实请求链与浏览器页面实读，未完成纯点击验收**：内置浏览器原生登录点击/Enter 未发出提交请求，后续写动作由隔离请求夹具提交，不能称为全部由浏览器点击完成。截图因 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE` 未取得；移动布局和原生复制按钮未验收。修正临时静态资源代理后，桌面 1920×1040 实读到三份样式表，主要 CSS/JS 返回 200，`main` 内标题为 1、页面无横向溢出；隔离预览仍记录一条 PWA 脚本请求 404，不声称控制台零错误，也不为此修改产品代码。以上证据不等同于生产数据库或真实采集端验收。
+
+#### 阶段 C 原始判定行
+
+Feature 批次串行，测试前清配置和路由缓存。PHP 8.3.36 使用临时参数 `-d extension=pdo_sqlite -d extension=sqlite3 -d memory_limit=1024M`，不修改系统配置；PHP 8.2.20 使用现有 SQLite 扩展。反向破坏验证关闭 CLI opcache，逐项还原原始字节后再跑双 CLI 回归。
+
+```text
+ROUTES checked=16 MISSING=0 shell=11 download=1 redirect=4
+LOCALES en module=154 pages=9 MISSING=0
+LOCALES es module=154 pages=9 MISSING=0
+LOCALES ja module=154 pages=9 MISSING=0
+LOCALES pt_BR module=154 pages=9 MISSING=0
+LOCALES ru module=154 pages=9 MISSING=0
+LOCALES zh_CN module=154 pages=9 MISSING=0
+LOCALES zh_TW module=154 pages=9 MISSING=0
+{"admin_routes":519,"legacy_operations":39,"management_operations":24,"mode":"checked"}
+FALSIFY prefill EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY link-parameter EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY role-link EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY alias-owner EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY ip-link EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY csv-site-scope EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY csv-link-scope EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY download-class EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY shell-count EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY seven-locales EXIT=1 RESTORED=YES VALID_RED=YES
+FALSIFY checked=10 MISSING=0
+CHAIN login=302 server-form=200 server-create=200 commands=3 token=once ingest-before=202 unmatched-link=1 prefill=200 site-create=302 ingest-after=202 daily=1 historical-unmatched=1 management-api-tokens=0 csrf=enabled
+```
+
+其中 `shell=11` 是爬虫模块分类（9 个 GET 页面加 2 个一次性渲染 POST），不是全局 shell GET 页数；全局仍为 162。测试输出分别为：
+
+- 爬虫管理整文件：`OK (38 tests, 415 assertions)`。
+- 爬虫接口、后台路由注册与 pt_BR 覆盖批：`OK (25 tests, 2486 assertions)`。
+- 证伪还原后两部分合跑，PHP 8.3.36 与 PHP 8.2.20 各自：`OK (63 tests, 2901 assertions)`；两种 CLI 均输出上面的 CHAIN 行。
+- 全页骨架单例：`OK (1 test, 1537 assertions)`；辅助 GET 流：`Tests: 1, Assertions: 36, Errors: 1`，原因是 #19 的既有文章路由缺参。
+- 复制脚本 Node 测试：`tests 8`、`pass 8`、`fail 0`；本批未改复制脚本，B 阶段复制行为证伪继续复用。
+- 范围内 PHP 格式检查：`PASS 8 files`；`git diff --check` 无错误；管理台账重新生成并以 `--check` 复验。
+
+没有重跑无关分销套件、全量 Feature 或发布流水线，没有迁移、客户机安装、推送或部署。C 的验收结论是功能与请求链检查通过，浏览器纯点击、复制、截图和移动布局仍有上述缺口。
 
 ## 8. 本次交付：四个模块的侧栏入口
 

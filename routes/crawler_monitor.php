@@ -22,6 +22,7 @@ Route::prefix($adminPrefix)->name('admin.')->middleware(['admin.locale'])->group
         ->name('crawler-monitor.')
         ->group(function (): void {
             Route::get('/', [CrawlerMonitorAdminController::class, 'index'])->name('index');
+            Route::get('daily.csv', [CrawlerMonitorAdminController::class, 'export'])->name('export');
             Route::get('unmatched', [CrawlerMonitorAdminController::class, 'unmatched'])->name('unmatched');
             Route::prefix('servers')->name('servers.')->where(['serverId' => '[1-9][0-9]{0,17}'])->group(function (): void {
                 Route::get('/', [CrawlerServerAdminController::class, 'index'])->name('index');
