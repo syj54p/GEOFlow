@@ -335,7 +335,13 @@ GET /geo_admin/crawler-monitor/daily.csv 200
 
 实取收据：`database=sqlite::memory: servers=1 sites=1 daily_requests=1 unmatched_requests=1 management_api_tokens=0 token_in_audit=false`。浏览器实读确认：预填主域名为 `browser-client.test`、登记后不再给重复创建链接、历史桶显示已登记归属、总览显示该客户和 GPTBot、CSV 返回日聚合列。
 
-**§6.7 仅完成真实请求链与浏览器页面实读，未完成纯点击验收**：内置浏览器原生登录点击/Enter 未发出提交请求，后续写动作由隔离请求夹具提交，不能称为全部由浏览器点击完成。截图因 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE` 未取得；移动布局和原生复制按钮未验收。修正临时静态资源代理后，桌面 1920×1040 实读到三份样式表，主要 CSS/JS 返回 200，`main` 内标题为 1、页面无横向溢出；隔离预览仍记录一条 PWA 脚本请求 404，不声称控制台零错误，也不为此修改产品代码。以上证据不等同于生产数据库或真实采集端验收。
+**§6.7 原生操作补验（产品版本 `4a19f40c`）**：此前登录点击不提交的原因是 SDK 目标标签与面板可见标签不一致。改用原有可见标签后，登录、客户机创建、未归属登记链接、站点保存、自定义日期筛选和 CSV 下载均由浏览器原生操作完成；没有脚本点击、直接提交表单或注入登录 Cookie。采集上报仍由隔离预览夹具模拟真实网关请求，不代表客户机装机验收。原生 CSV 下载的网络记录为 `GET /geo_admin/crawler-monitor/daily.csv?date_from=2026-12-21&date_to=2026-12-21&monitored_site_id=1 200 text/csv`；下载参数与当前站点及日期一致，CSV 内容断言复用下方已通过的 Feature 测试，不声称读取了浏览器最终保存文件。
+
+- **闭环与边界**：空客户机表单被浏览器必填校验阻止，未发出 POST；填写后创建成功，核对一次性凭证和三类安装文本。登记站点后实取 `servers=1 sites=1 daily_requests=1 unmatched_requests=1 management_api_tokens=0 token_in_audit=false`；未归属页面显示原站点归属且 `registrationLinks=0`。后续原生打开部署页，`plainTokenVisible=false tokenBlock=false commandBlocks=3`，不再显示明文凭证。
+- **真实截图与窄屏**：取得内置浏览器 868×857 的预填表单截图，以及原生拖动应用面板后 397×857 的总览、未归属列表、站点编辑表单和 pt_BR 部署页截图。四个窄屏页面均 `overflow=false`；总览表格和部署代码块在各自容器内横向滚动，公共菜单原生打开和抽屉内部关闭按钮均有效。截图只在安全页面显示，未输出一次性凭证截图；未写截图文件。SDK 截图仍间歇报 `NATIVE_BROWSER_VIEWPORT_UNAVAILABLE`，这些失败不计通过，使用实际可见面板截图和随后成功的浏览器截图核验。静态代理补齐真实 PWA 文件后，主要 CSS/JS 均 200，部署页控制台错误记录为 0，不修改产品代码。
+- **葡语与预览限制**：原生切换 pt_BR 后部署页文案与复制按钮已翻译。隔离预览的语言切换曾回跳到 `/geo_admin/recent?limit=10`，随后用已观察到的部署地址打开验证；不据此宣称语言切换返回路径验收通过，也不在本批修公共语言切换。
+- **仍未闭合：剪贴板成功路径**。原生点击 Linux 安装文本复制按钮，页面显示“复制失败，请选中文本手动复制，或使用 HTTPS 访问。”；现场 `secure=true focus=true clipboardAvailable=true`，但浏览器 `clipboard-write` 权限为 `denied`。失败反馈通过，成功写入剪贴板未验收；未擅自更改权限或绕过限制。按维护者选择“先补齐验收”，本批暂不推送。
+- **清场**：恢复应用面板至原来的 868 像素页面宽度，隔离 PHP 正常退出（exit 0）、HTTP 监听关闭、临时脚本删除；实查 `TEMP_SCRIPTS_REMAINING=0 PREVIEW_PROCESSES=0 PREVIEW_LISTENERS=0`。保留原有浏览器标签，不删除用户标签；SDK 拒绝恢复 `about:blank`，未绕过导航限制。
 
 #### 阶段 C 原始判定行
 
@@ -374,7 +380,7 @@ CHAIN login=302 server-form=200 server-create=200 commands=3 token=once ingest-b
 - 复制脚本 Node 测试：`tests 8`、`pass 8`、`fail 0`；本批未改复制脚本，B 阶段复制行为证伪继续复用。
 - 范围内 PHP 格式检查：`PASS 8 files`；`git diff --check` 无错误；管理台账重新生成并以 `--check` 复验。
 
-没有重跑无关分销套件、全量 Feature 或发布流水线，没有迁移、客户机安装、推送或部署。C 的验收结论是功能与请求链检查通过，浏览器纯点击、复制、截图和移动布局仍有上述缺口。
+没有重跑无关分销套件、全量 Feature 或发布流水线，没有迁移、客户机安装、推送或部署。原生补验未修改产品、测试或依赖，复用 `4a19f40c` 的双 CLI 63 tests / 2901 assertions、10 项证伪、路由/七语种及复制脚本证据。C 的功能、原生登记闭环、截图和实际窄屏布局已验证；剪贴板成功路径仍受浏览器权限阻断，公共语言切换回跳在隔离预览中存在上述限制，不宣称全项验收通过。
 
 ## 8. 本次交付：四个模块的侧栏入口
 
