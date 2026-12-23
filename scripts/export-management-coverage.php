@@ -27,7 +27,17 @@ foreach ($app['router']->getRoutes() as $route) {
     }
 }
 usort($routes, static fn (array $a, array $b): int => strcmp($a['uri'].implode(',', $a['methods']), $b['uri'].implode(',', $b['methods'])));
-if (count($routes) !== count($mapping) || count($apiRoutes) !== count($account) || count(array_unique(array_column($routes, 'name'))) !== count($routes)) {
+$forkOnly = AccountSurface::FORK_GUI_ONLY;
+$forkRemoved = AccountSurface::FORK_REMOVED;
+$routeNames = array_map(static fn (array $r): string => substr($r['name'], 6), $routes);
+if (
+    array_intersect(array_keys($mapping), $forkOnly) !== []
+    || array_values(array_diff(array_keys($mapping), $routeNames)) !== $forkRemoved
+    || array_diff($forkOnly, $routeNames) !== []
+    || array_diff($routeNames, array_merge(array_keys($mapping), $forkOnly)) !== []
+    || count($apiRoutes) !== count($account)
+    || count(array_unique($routeNames)) !== count($routeNames)
+) {
     throw new LogicException('Account route set changed');
 }
 $legacy = OperationRegistry::all();
