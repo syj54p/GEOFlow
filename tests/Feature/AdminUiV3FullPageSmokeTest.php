@@ -13,6 +13,10 @@ use App\Models\ArticleDistribution;
 use App\Models\Author;
 use App\Models\Category;
 use App\Models\CitationVerification;
+use App\Models\ChinaRegion;
+use App\Models\CitySubsite;
+use App\Models\CitySubsiteArticle;
+use App\Models\CitySubsiteConfig;
 use App\Models\ContentTemplate;
 use App\Models\CrawlerMonitoredSite;
 use App\Models\CrawlerServer;
@@ -30,6 +34,7 @@ use App\Models\LeadSubmission;
 use App\Models\LinkPoolThemeAdaptation;
 use App\Models\LocalEntity;
 use App\Models\ManualPublication;
+use App\Models\Project;
 use App\Models\Prompt;
 use App\Models\SiteThemeReplication;
 use App\Models\SystemUpdateBackup;
@@ -101,7 +106,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             ->sortBy(fn (LaravelRoute $route): string => (string) $route->getName())
             ->values();
 
-        $this->assertCount(162, $shellRoutes);
+        $this->assertCount(172, $shellRoutes);
 
         foreach ($shellRoutes as $route) {
             $routeName = (string) $route->getName();
@@ -171,7 +176,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
         $this->assertCount(4, $routesByClassification->get('special', collect()));
         $this->assertCount(3, $routesByClassification->get('redirect', collect()));
         $this->assertCount(11, $routesByClassification->get('download', collect()));
-        $this->assertCount(43, $routesByClassification->get('endpoint', collect()));
+        $this->assertCount(44, $routesByClassification->get('endpoint', collect()));
 
         $this->get(route('admin.login'))
             ->assertOk()
@@ -398,6 +403,7 @@ class AdminUiV3FullPageSmokeTest extends TestCase
         $hostedUrlChange = $urlChange->replicate()->fill(['operation' => 'hosted', 'target_id' => $hostedChannel->id]);
         $hostedUrlChange->save();
         $distribution = ArticleDistribution::query()->where('idempotency_key', 'ui-v3-review-distribution')->firstOrFail();
+        $managedProject = Project::query()->firstOrFail();
         $project = EnterpriseKnowledgeProject::query()->where('name', UiV3ReviewSeeder::ENTERPRISE_PROJECT_NAME)->firstOrFail();
         $imageLibrary = ImageLibrary::query()->where('name', UiV3ReviewSeeder::IMAGE_LIBRARY_NAME)->firstOrFail();
         $keywordLibrary = KeywordLibrary::query()->where('name', UiV3ReviewSeeder::KEYWORD_LIBRARY_NAME)->firstOrFail();
@@ -505,6 +511,34 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             'report_html' => '<div class="geo-verification-report"><h2>UI V3 审查报告</h2><p>Review fixture body.</p></div>',
             'report_version' => '1.0',
         ]);
+        $cityProvince = ChinaRegion::query()->firstOrCreate(['adcode' => '320000'], [
+            'parent_adcode' => null, 'level' => 1, 'region_kind' => 'province', 'name' => '江苏省', 'short_name' => '江苏',
+            'province_short_name' => '江苏', 'pinyin' => 'jiangsu', 'pinyin_short' => 'js', 'default_slug' => 'jiangsu',
+            'province_adcode' => '320000', 'city_adcode' => null, 'tier' => 1, 'is_hk_mo_tw' => false, 'sort_order' => 1,
+        ]);
+        $cityRegion = ChinaRegion::query()->firstOrCreate(['adcode' => '320500'], [
+            'parent_adcode' => $cityProvince->adcode, 'level' => 2, 'region_kind' => 'prefecture', 'name' => '苏州市', 'short_name' => '苏州',
+            'province_short_name' => '江苏', 'pinyin' => 'suzhou', 'pinyin_short' => 'sz', 'default_slug' => 'suzhou',
+            'province_adcode' => '320000', 'city_adcode' => '320500', 'tier' => 2, 'is_hk_mo_tw' => false, 'sort_order' => 2,
+        ]);
+        $cityConfig = CitySubsiteConfig::query()->firstOrCreate(['target_type' => CitySubsiteConfig::TARGET_PRIMARY], [
+            'name' => 'UI V3 城市分站', 'enabled' => true, 'root_domain' => 'ui-v3-city.test',
+        ]);
+        $citySubsite = CitySubsite::query()->firstOrCreate([
+            'config_id' => $cityConfig->id,
+            'region_adcode' => $cityRegion->adcode,
+        ], [
+            'slug' => 'suzhou', 'hostname' => 'suzhou.ui-v3-city.test',
+            'status' => CitySubsite::STATUS_ONLINE, 'indexing_status' => CitySubsite::INDEXING_INDEX,
+        ]);
+        $citySubsiteArticle = CitySubsiteArticle::query()->firstOrCreate([
+            'city_subsite_id' => $citySubsite->id,
+            'article_id' => $article->id,
+        ], [
+            'source_type' => CitySubsiteArticle::SOURCE_MANUAL,
+            'status' => CitySubsiteArticle::STATUS_PUBLISHED,
+            'published_at' => now(),
+        ]);
 
         return [
             'admin.content-templates.edit' => ['templateId' => $contentTemplate->id],
@@ -559,6 +593,9 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             'admin.authors.edit' => ['authorId' => $author->id],
             'admin.categories.edit' => ['categoryId' => $category->id],
             'admin.distribution.article.edit' => ['distributionId' => $distribution->id],
+            'admin.distribution.city-subsites.show' => ['citySubsite' => $citySubsite->id],
+            'admin.subsite-contents.articles.edit' => ['item' => $citySubsiteArticle->id],
+            'admin.subsite-contents.intros.edit' => ['subsite' => $citySubsite->id],
             'admin.distribution.delete' => ['channelId' => $channel->id],
             'admin.distribution.edit' => ['channelId' => $channel->id],
             'admin.distribution.hosted-sites.edit' => ['hostedSite' => $hostedChannel->id],
@@ -584,6 +621,8 @@ class AdminUiV3FullPageSmokeTest extends TestCase
             'admin.leads.show' => ['submissionId' => $lead->id],
             'admin.manual-publications.edit' => ['manualPublicationId' => $publication->id],
             'admin.manual-publications.show' => ['manualPublicationId' => $publication->id],
+            'admin.projects.show' => ['project' => $managedProject->id],
+            'admin.projects.edit' => ['project' => $managedProject->id],
             'admin.site-settings.theme-replications.show' => ['replicationId' => $replicationId],
             'admin.site-settings.theme-replications.package' => ['replicationId' => $replicationId],
             'admin.site-settings.theme-replications.preview' => ['replicationId' => $replicationId, 'page' => 'home'],

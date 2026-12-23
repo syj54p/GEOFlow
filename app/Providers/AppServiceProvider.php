@@ -15,6 +15,7 @@ use App\Http\Requests\Admin\AiWorkspace\SendMessageRequest;
 use App\Jobs\GenerateKnowledgeFactBatchJob;
 use App\Jobs\ProcessTitleGenerationBatchJob;
 use App\Models\Admin;
+use App\Models\AiModel;
 use App\Models\CrawlerServer;
 use App\Models\KnowledgeFactGenerationRun;
 use App\Models\Topic;
@@ -34,8 +35,10 @@ use App\Services\GeoFlow\LaravelArticleAiOptimizationRefiner;
 use App\Services\GeoFlow\LaravelArticleAiQualityReviewer;
 use App\Services\GeoFlow\TaskLifecycleService;
 use App\Services\GeoFlow\TaskMonitoringQueryService;
+use App\Services\GeoFlow\TaskRunDispatcher;
 use App\Services\Outbound\FinalOutboundSecurityPolicy;
 use App\Services\Outbound\LaravelPinnedOutboundTransport;
+use App\Services\Outbound\OutboundProxyPolicy;
 use App\Services\Outbound\SafeOutboundHttpClient;
 use App\Services\Outbound\SecureHttpFactory;
 use App\Services\Outbound\SystemHostResolver;
@@ -48,6 +51,7 @@ use App\Services\Topics\TopicReadModel;
 use App\Services\Topics\TopicSiteSettings;
 use App\Services\Topics\TopicViewBuilder;
 use App\Support\AdminUiRegistry;
+use App\Support\GeoFlow\TaskQueueLane;
 use App\Support\Site\CurrentSite;
 use App\Support\Site\LinkPoolThemeValidationContext;
 use App\Support\Site\SiteThemePreviewContext;
@@ -98,6 +102,12 @@ class AppServiceProvider extends ServiceProvider
         ));
         $this->app->bind(AiModelWriteLock::class, DatabaseAiModelWriteLock::class);
         $this->app->singleton(FinalOutboundSecurityPolicy::class);
+        $this->app->singleton(OutboundProxyPolicy::class, function (): OutboundProxyPolicy {
+            return OutboundProxyPolicy::fromConfig(
+                config('geoflow.outbound_proxy_url'),
+                (string) config('geoflow.outbound_proxy_hosts', ''),
+            );
+        });
         $this->app->bind(OutboundTransport::class, function () use ($fixedContextCapability): LaravelPinnedOutboundTransport {
             return new LaravelPinnedOutboundTransport($fixedContextCapability);
         });
@@ -160,12 +170,13 @@ class AppServiceProvider extends ServiceProvider
             $view->with('siteUrls', app(SiteUrlGenerator::class));
             $topicSettings = app(TopicSiteSettings::class);
             $key = $topicSettings->currentKey();
-            $navigation = $topicSettings->get($key)['navigation_enabled'] && app(TopicReadModel::class)->all($key, [], 1)->isNotEmpty();
+            $navigation = app(TopicReadModel::class)->showNavigation($key);
             $view->with('showTopicNavigation', $navigation);
         });
         $this->assertHostedSiteConfiguration();
         Event::listen(WorkerStarting::class, function (WorkerStarting $event): void {
             app(RecoveryState::class)->assertBackgroundReady();
+            TaskQueueLane::recordListener((string) $event->queue);
             app(ArticleAiQualityWorkerLiveness::class)->record((string) $event->connectionName, (string) $event->queue);
         });
         Event::listen(Looping::class, function (Looping $event): bool {
@@ -174,9 +185,13 @@ class AppServiceProvider extends ServiceProvider
             } catch (ApiException) {
                 return false;
             }
+            TaskQueueLane::recordListener((string) $event->queue);
             app(ArticleAiQualityWorkerLiveness::class)->record((string) $event->connectionName, (string) $event->queue);
 
             return true;
+        });
+        AiModel::updated(static function (AiModel $model): void {
+            app(TaskRunDispatcher::class)->modelConfigurationChanged($model);
         });
         Event::listen(WorkerStopping::class, function (): void {
             app(ArticleAiQualityWorkerLiveness::class)->removeCurrentProcess();
@@ -190,12 +205,17 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(30)->by('admin-login-ip:'.$request->ip());
         });
         RateLimiter::for('admin-sensitive', function (Request $request): array {
-            $adminId = (int) ($request->user('admin')?->getAuthIdentifier() ?? 0);
+            $adminId = (int) ($request->attributes->get('account_actor')?->getAuthIdentifier() ?? $request->user('admin')?->getAuthIdentifier() ?? 0);
 
             return [
                 Limit::perMinute(5)->by('admin-sensitive:admin:'.$adminId),
                 Limit::perMinute(5)->by('admin-sensitive:admin-ip:'.$adminId.'|'.$request->ip()),
             ];
+        });
+        RateLimiter::for('account-password-check', function (Request $request): Limit {
+            $adminId = (int) ($request->attributes->get('account_actor')?->getAuthIdentifier() ?? 0);
+
+            return Limit::perMinute(5)->by('account-password-check:admin:'.$adminId);
         });
         RateLimiter::for('api-ai-quality-manual', function (Request $request): array {
             $auth = $request->attributes->get('api_auth');
@@ -245,7 +265,7 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
         RateLimiter::for('admin-recent-read', function (Request $request): array {
-            $adminId = (int) ($request->user('admin')?->getAuthIdentifier() ?? 0);
+            $adminId = (int) ($request->attributes->get('account_actor')?->getAuthIdentifier() ?? $request->user('admin')?->getAuthIdentifier() ?? 0);
 
             return [
                 Limit::perMinute(60)->by('admin-recent-read:admin:'.$adminId),
@@ -321,7 +341,12 @@ class AppServiceProvider extends ServiceProvider
                 max(1, (int) config('geoflow.admin_remember_minutes', 43200))
             );
         }
-        View::composer(['site.layout', 'theme.*.layout'], SiteLayoutComposer::class);
+        View::composer([
+            'site.layout',
+            'theme.*.layout',
+            'theme.sungrow-replica.home',
+            'theme.sungrow-replica.category',
+        ], SiteLayoutComposer::class);
 
         View::composer('admin.layouts.app', function ($view): void {
             $admin = auth('admin')->user();

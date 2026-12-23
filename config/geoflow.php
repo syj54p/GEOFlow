@@ -135,6 +135,18 @@ return [
         'sitemap_url_limit' => 50000,
     ],
 
+    // 城市分站（中国行政区划泛解析多站点矩阵）
+    'city_subsites' => [
+        'root_domains' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('GEOFLOW_CITY_SUBSITE_ROOT_DOMAINS', ''))
+        ))),
+        'resolver_positive_ttl' => max(1, (int) env('GEOFLOW_CITY_SUBSITE_RESOLVER_POSITIVE_TTL', 300)),
+        'resolver_negative_ttl' => max(1, (int) env('GEOFLOW_CITY_SUBSITE_RESOLVER_NEGATIVE_TTL', 30)),
+        'broadcast_warning_threshold' => max(1, (int) env('GEOFLOW_CITY_SUBSITE_BROADCAST_WARNING_THRESHOLD', 50)),
+        'broadcast_hard_limit' => max(1, (int) env('GEOFLOW_CITY_SUBSITE_BROADCAST_HARD_LIMIT', 500)),
+    ],
+
     // 平台网页人工辅助发布开关。
     'platform_web' => [
         'enabled' => filter_var(env('GEOFLOW_PLATFORM_WEB_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
@@ -290,6 +302,11 @@ return [
     ],
     // 统一出站安全网关：仅此处列出的精确 host:port 可连接私网地址；不支持通配符或路径。
     'outbound_private_targets' => array_values(array_filter(array_map('trim', explode(',', (string) env('GEOFLOW_OUTBOUND_PRIVATE_TARGETS', ''))), static fn (string $target): bool => $target !== '')),
+    // 出口代理：仅当 GEOFLOW_OUTBOUND_PROXY 与 GEOFLOW_OUTBOUND_PROXY_HOSTS 同时配置时才生效；
+    // host 支持精确（jshh.com）、后缀（*.jshh.com）、通配（* / . 代表全部公网主机）。
+    // 仅 GEOFlow 公网出站会走代理；私网目标由 outbound_private_targets 控制，永远直连。
+    'outbound_proxy_url' => env('GEOFLOW_OUTBOUND_PROXY'),
+    'outbound_proxy_hosts' => (string) env('GEOFLOW_OUTBOUND_PROXY_HOSTS', ''),
     'outbound_json_max_bytes' => max(1, (int) env('GEOFLOW_OUTBOUND_JSON_MAX_BYTES', 4 * 1024 * 1024)),
     'outbound_ai_max_bytes' => max(1, (int) env('GEOFLOW_OUTBOUND_AI_MAX_BYTES', 8 * 1024 * 1024)),
     'outbound_import_max_bytes' => max(1, (int) env('GEOFLOW_OUTBOUND_IMPORT_MAX_BYTES', 5 * 1024 * 1024)),
@@ -315,6 +332,16 @@ return [
     'knowledge_embedding_job_size' => max(1, min(32, (int) env('GEOFLOW_KNOWLEDGE_EMBEDDING_JOB_SIZE', 32))),
     // Worker 心跳超过该秒数未更新时，任务页标记为 stale。
     'worker_stale_seconds' => max(30, (int) env('GEOFLOW_WORKER_STALE_SECONDS', 120)),
+    // 任务并发准入：排队以 task_runs 为准，只有拿到名额的执行才会写入 Redis。
+    // concurrency 同时决定 compose 中 generation-queue 的副本数；model_concurrency 限制单个 AI 模型的同时调用。
+    'task_generation' => [
+        'concurrency' => max(1, min(64, (int) env('GEOFLOW_TASK_GENERATION_CONCURRENCY', 2))),
+        // 上限与 AiModelInvocationLock 为单个模型保留的 32 个调用位一致，超出的调用只会等待后失败。
+        'model_concurrency' => max(1, min(32, (int) env('GEOFLOW_TASK_GENERATION_MODEL_CONCURRENCY', 2))),
+        // 普通失败按指数退避重试的上限；限流等待超过 throttle_max_wait 后恢复为普通失败，避免无限等待。
+        'retry_max_seconds' => max(60, min(86400, (int) env('GEOFLOW_TASK_RETRY_MAX_SECONDS', 1800))),
+        'throttle_max_wait_seconds' => max(300, min(172800, (int) env('GEOFLOW_TASK_THROTTLE_MAX_WAIT_SECONDS', 21600))),
+    ],
     // 正文生成默认最大输出 token 数；当 AI 模型未单独配置 max_tokens 时使用此兜底值，
     // 避免依赖各服务商较小的默认上限（常见 4K）导致长文被截断。
     'content_max_tokens' => max(256, (int) env('GEOFLOW_CONTENT_MAX_TOKENS', 16384)),
@@ -399,6 +426,10 @@ return [
     'api_login_rate_limit_attempts' => (int) env('GEOFLOW_API_LOGIN_RATE_LIMIT_ATTEMPTS', 10),
     // API 登录限速窗口（秒）
     'api_login_rate_limit_decay_seconds' => (int) env('GEOFLOW_API_LOGIN_RATE_LIMIT_DECAY', 60),
+    // Optional instance-bound restrictions for the pilot allowlist. Invalid values deny access.
+    'account_rollout' => env('GEOFLOW_ACCOUNT_ROLLOUT', ''),
+    'account_pilot_admin_ids' => array_values(array_map('intval', array_filter(array_map('trim', explode(',', (string) env('GEOFLOW_ACCOUNT_PILOT_ADMIN_IDS', ''))), static fn (string $id) => filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false))),
+
     // API Token 默认有效期（天）
     'api_token_default_ttl_days' => (int) env('GEOFLOW_API_TOKEN_DEFAULT_TTL_DAYS', 30),
     // 会话空闲超时（秒）

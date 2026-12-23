@@ -10,6 +10,7 @@
  */
 
 use App\Http\Controllers\Api\SkillController;
+use App\Http\Controllers\Api\V1\AccountTaskController;
 use App\Http\Controllers\Api\V1\ArticleController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\BrandMonitorApiController;
@@ -28,6 +29,7 @@ use App\Http\Controllers\Api\V1\ManagementUpdaterController;
 use App\Http\Controllers\Api\V1\MaterialController;
 use App\Http\Controllers\Api\V1\TaskController;
 use App\Http\Controllers\Api\V1\ThemeWorkspaceController;
+use App\Http\Middleware\AuthenticateAccountSession;
 use Illuminate\Support\Facades\Route;
 
 // 实际路径形如：/api/v1/...
@@ -46,6 +48,26 @@ Route::prefix('v1')
         Route::post('crawler-telemetry/ingest', [CrawlerIngestController::class, 'ingest'])
             ->middleware(['api.recovery', 'crawler.ingest_auth', 'throttle:crawler-ingest'])
             ->name('api.v1.crawler-telemetry.ingest');
+
+        Route::prefix('management/account')->controller(AccountTaskController::class)->group(function (): void {
+            Route::post('sessions', 'login')->middleware('throttle:admin-login')->name('api.v1.account.login');
+            Route::middleware([AuthenticateAccountSession::class, 'api.recovery'])->group(function (): void {
+                Route::get('session', 'session');
+                Route::post('actions', 'action');
+                Route::post('logout', 'logout');
+                Route::get('projects', 'projects');
+                Route::get('regions', 'regions');
+                Route::get('tasks', 'tasks');
+                Route::get('receipts/{requestId}', 'receipt');
+                Route::prefix('tasks/{taskId}')->whereNumber('taskId')->group(function (): void {
+                    Route::get('/', 'show');
+                    Route::post('access-review', 'review');
+                    Route::post('preview', 'preview');
+                    Route::post('update', 'update');
+                    Route::post('enqueue', 'enqueue');
+                });
+            });
+        });
 
         Route::middleware(['browser.protocol'])
             ->prefix('browser-operations')

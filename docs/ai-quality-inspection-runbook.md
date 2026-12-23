@@ -21,10 +21,59 @@ AI 质检覆盖知识一致性、数据与引文、广告合规风险和内容�
 
 - `passed`：达到通过线，且没有 hard blocker、重要不确定项或无效证据引用。
 - `needs_review`：分数未达到通过线，或证据覆盖不足、存在重要不确定项、模型输出被截断。
-- `blocked`：存在已确认 hard blocker，或总分低于人工放行线。
+- `blocked`：存在已核实的 hard blocker，或仅按已核实的问题计算仍低于人工放行线。已核实指正文中存在模型引用的原句，并有有效的知识依据或规则编号。
 - `error`：模型、证据检索、队列或业务截止时间导致本次检查失败。
 
 证据缺失会形成 `unverified` 和人工确认项。只有受管证据与文章主张在主体、数值、时间或范围上明确冲突时，才形成已确认冲突。页面短编号 `K1`、`K2` 仅用于展示，评分使用 `knowledge_base_id + chunk_id + content_hash` 稳定来源键。
+
+### 人工放行
+
+| 结论 | 谁可以放行 | 要求 |
+| --- | --- | --- |
+| `needs_review`，且不低于人工放行线 | 有文章管理权限的账号 | 填写至少 4 个字的依据 |
+| 自动优化失败、过期、需复核或未达目标 | 有文章管理权限的账号 | 同上 |
+| `blocked`、低于人工放行线 | 仅超级管理员（`articles.quality.release_blocked`） | 至少 10 个字的依据，并确认承担责任 |
+| 质检失败、超时、质检配置不可用 | 管理员、超级管理员（`articles.quality.force_release`） | 同上 |
+
+正文被判定禁止发布后，只有以下操作可以解除：
+
+- 修改标题或正文。只改摘要、关键词或描述时，需要重新完成全文质检。
+- 同一正文重新完成全文质检，结论不再是禁止发布，且得分达到当时的人工放行线。
+- 超级管理员放行该文章，或由超级管理员调低任务的人工放行线。
+
+以下操作不会解除：重检排队、失败、超时或只完成抽样；关闭任务质检；把文章移到未开启质检的任务；由超级管理员以外的账号调低分数线；超级管理员修改人工放行线以外的设置。文章编辑页会说明结论仍然有效。
+
+系统会记住任务中由超级管理员认可的人工放行线，保存在 `tasks.ai_quality_authorized_release_line`：
+
+- 超级管理员调整放行线后，以新的放行线为准。
+- 其他账号临时调高再恢复时，期间被禁止的文章重新质检后，按原来的放行线判断。
+- 其他账号调低放行线，不会解除已有的禁止结论。
+
+已经发布的文章按以下规则处理：
+
+- 开启质检时，只看最近一次得出的质检结论；关闭质检后照常分发和更新。更早的禁止结论不影响已经发布的正文。
+- 发布后被判定禁止发布的，分发会暂停，由超级管理员放行后恢复。其他账号放行质检失败等技术问题，不会解除禁止结论。
+- 不能把标题和正文改回被禁止的版本，本次保存会整体撤销，线上内容不变。同一次保存中改为草稿，或超级管理员放行过同一标题和正文的除外。
+
+城市分站遵循同样的规则：未放行的禁止正文不能分配到分站、在分站发布，或随文章改为私有而对外展示。手动分配私有文章时不要求先完成质检；已经在分站展示的私有文章，之后被判定禁止发布时不会自动撤下，需要在分站内容中隐藏。分站单独填写的自定义正文不参与质检。
+
+任务关闭质检后，修改过的正文不会再被检查，与该任务的其他文章一致。需要持续把关的任务应保持质检开启。
+
+托管站文章只能由超级管理员放行，包括托管站任务的文章和单独分配给托管站的文章。基础风险的禁止结论没有人工放行，需要修改正文。
+
+放行记录保存在 `article_ai_quality_releases`，审计事件为 `article_quality_release_granted`。管理员级和超级管理员级放行不会改写质检结论，只对人工发布及其后续分发有效，自动发布不会使用。审核人对 `needs_review` 结论的确认会同时标记在质检结果上，已排队的计划发布会照常继续。放行绑定正文：只改空白或换行不受影响，内容变化后需要重新确认，驳回或撤回审核会撤销放行。
+
+API 使用原有接口 `POST /api/v1/articles/{id}/ai-quality/override`，新增可选参数：
+
+- `elevated`：执行管理员级或超级管理员级放行，必须同时传 `acknowledge_risk=true`。正文被判定禁止发布时，非超级管理员返回 403，`reason_code` 为 `quality_refused_release_super_admin_required`。
+- `publish`：放行后立即发布，仍受人工审核和基础风险约束。
+- `workflow_version`、`check_id`：放行人看到的文章版本和质检编号。任一项已变化时返回 409，需要重新查看后再放行。后台页面始终提交这两项。
+
+### 升级到 score-release-2
+
+执行数据库迁移即可。旧结果继续有效，不会批量重检。旧规则判定为 `blocked` 的文章不会自动改判，需要在文章编辑页重新质检。
+
+任务开启自动优化但系统未开放该能力时，已通过质检的文章可以人工发布；自动发布仍要求分数达到任务设定的优化目标。托管站文章不适用此规则，需要超级管理员放行或在任务中关闭自动优化。
 
 ## 运行链路
 
@@ -49,12 +98,17 @@ AI 质检覆盖知识一致性、数据与引文、广告合规风险和内容�
 | --- | ---: | --- | ---: |
 | `ai-quality` | 2 | 人工质检、发布门禁和在线请求 | 10 秒 |
 | `ai-quality-backfill` | 1 | 历史补算、异常恢复和版本回填 | 45 秒 |
+| `ai-quality-deadlines` | 1 | 全文与抽样截止状态收口 | 到期后的启动 P95 目标为 5 秒 |
 | `ai-content-optimization` | 1 | 单篇文章 AI 优化 | 15 秒 |
 | `ai-content-optimization-bulk` | 1，共用优化 Worker | 任务自动优化、恢复和对账 | 60 秒 |
 
-回填每批最多处理 25 篇。前台检查等待超过 10 秒、当前模型熔断或模型当日额度接近保留水位时，回填暂停并保存文章游标。调度器每 5 秒同步执行一次过期状态收敛，不经过回填队列；全文记录到达 `primary_deadline_at` 后按策略快照进入抽样或失败，到达最终 `deadline_at` 后统一进入失败终态。每分钟对账只处理历史补算、版本变化、缺失记录及已完成质检的发布流程补偿。页面通过 `retryable` 提示是否适合人工重检，避免供应商持续故障时形成无限请求循环。
+调度器每分钟投递一批全量回填，最多处理 25 篇并保存文章游标。前台检查等待超过 10 秒、当前模型熔断或模型当日额度接近保留水位时，回填暂停。失败质检按 ID 延时重试，每轮兜底最多检查 100 条已到期记录，扫描游标越过不符合重试条件的记录。
 
-本地 `composer dev`、源码构建 Compose 和预构建镜像 Compose 均包含在线与回填两个独立消费者。普通业务队列继续使用自己的长任务超时，AI 质检消费者使用 250 秒安全超时，Job 使用 245 秒安全超时，队列 `retry_after` 保持 960 秒。生产 Compose 默认启动两个在线质检副本；健康检查会核对 `AI_QUALITY_QUEUE_REPLICAS` 对应的运行副本数。生产环境使用 Horizon 时确认两个 Supervisor 均处于运行状态。
+初次投递全文质检时，按主截止和最终截止登记延时任务。两者相同时合为一个。切换到抽样后按抽样截止时间重新登记。截止任务由独立的 `ai-quality-deadlines` worker 处理，调度器每分钟运行 `geoflow:converge-ai-quality --deadlines-only`，补偿卡住或已到期的质检及发布交接。
+
+本地 `composer dev`、源码构建 Compose 和预构建镜像 Compose 都启动独立截止 worker。使用 Horizon 时启用 `supervisor-ai-quality-deadlines`。截止任务超时为 30 秒，worker 超时为 35 秒，Redis `retry_after` 保持 960 秒。上线时先启动截止 worker，再切换应用、质检消费者和调度器。回滚时先停止新版本的任务生产者，再用当前版本的消费者处理 `ai-quality-deadlines`、`ai-quality-backfill` 和 `distribution` 中已入队的新类型消息。确认待执行、延时和保留中的新消息都已排空后，才切回旧版消费者。
+
+上线验收时，可在截止 worker 临时启用 debug 日志，取同一段 10 分钟窗口中 `article_ai_quality_deadline.started` 的 `lag_ms` 计算 P95。用同一个窗口比较在线队列等待时间、PostgreSQL CPU 和按前台请求量归一的分类计数 SQL 调用次数。
 
 ## 超时自动抽样
 
@@ -297,7 +351,7 @@ php artisan geoflow:evaluate-ai-quality --live --model=MODEL_ID
 2. 检查 `ai-quality` Worker、Horizon 进程和 Redis。
 3. 检查 `jobs` 与 `failed_jobs` 中的 `ProcessArticleAiQualityJob`。
 4. 执行 `php artisan geoflow:ai-quality-health --probe --wait=10 --json`，检查消费者心跳、超时链、积压和前台探针。
-5. 确认 Laravel 调度器每 5 秒执行 `geoflow:converge-ai-quality`，每分钟执行健康检查和 `geoflow:reconcile-ai-quality`。
+5. 确认 Laravel 调度器每分钟执行 `geoflow:converge-ai-quality --deadlines-only`、健康检查和 `geoflow:reconcile-ai-quality`。单条质检的截止时间由创建时投入的延时任务收口。
 6. 手动执行 `php artisan geoflow:converge-ai-quality --json` 收敛过期状态；历史补算或版本重算再执行 `php artisan geoflow:reconcile-ai-quality --limit=25`。
 7. 排队或运行记录到达固定截止时间后会进入失败终态；页面兜底会在截止时间后 5 秒内退出等待。
 
@@ -306,11 +360,19 @@ php artisan geoflow:evaluate-ai-quality --live --model=MODEL_ID
 查看 `gate_reasons`，常见原因包括：
 
 - `evidence_coverage_partial` 或 `evidence_coverage_insufficient`。
-- `high_materiality_uncertainty`。
-- `model_output_truncated`。
-- `unresolved_reference`。
+- `claim_coverage_incomplete`：关键事实未完成检查。
+- `unverified_blocker_review_required`：模型报告了严重问题，但引用的原句或依据无法核实。
+- `evidence_gap_review_required`：主要因依据不足而低分，分数停在人工放行线。
+- `model_output_truncated`：模型输出不完整。
 
-v2 将未证实主张作为人工确认项，质量分可保持较高。门禁结论与质量分表达不同风险信号。
+未证实的主张会扣分，但不会单独造成禁止发布。
+
+### 质检后仍无法发布
+
+1. 打开文章编辑页，查看顶部“发布进度”列出的原因和下一步。
+2. 审核未通过时选择立即发布，修改和发布请求都会保存，审核通过后自动继续。
+3. 质检进行中选择立即发布，质检通过后自动发布，无需重复操作。
+4. 已发布文章的修改未通过检查时，线上版本保持不变，本次修改不会保存。先将文章保留为草稿，再编辑。
 
 ### 缓存或生成证据疑似陈旧
 

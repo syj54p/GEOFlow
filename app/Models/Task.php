@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,6 +20,40 @@ class Task extends Model
     }
 
     public const TRASH_RETENTION_DAYS = 90;
+
+    public const PUBLISH_SCOPE_LOCAL_AND_DISTRIBUTION = 'local_and_distribution';
+
+    public const PUBLISH_SCOPE_DISTRIBUTION_ONLY = 'distribution_only';
+
+    public const PUBLISH_SCOPE_LOCAL_ONLY = 'local_only';
+
+    public const PUBLISH_SCOPE_DRAFT_ONLY = 'draft_only';
+
+    /**
+     * @return list<string>
+     */
+    public static function publishScopes(): array
+    {
+        return [
+            self::PUBLISH_SCOPE_LOCAL_AND_DISTRIBUTION,
+            self::PUBLISH_SCOPE_DISTRIBUTION_ONLY,
+            self::PUBLISH_SCOPE_LOCAL_ONLY,
+            self::PUBLISH_SCOPE_DRAFT_ONLY,
+        ];
+    }
+
+    public static function isDraftOnlyScope(?string $publishScope): bool
+    {
+        return (string) $publishScope === self::PUBLISH_SCOPE_DRAFT_ONLY;
+    }
+
+    public static function disablesDistributionScope(?string $publishScope): bool
+    {
+        return in_array((string) $publishScope, [
+            self::PUBLISH_SCOPE_LOCAL_ONLY,
+            self::PUBLISH_SCOPE_DRAFT_ONLY,
+        ], true);
+    }
 
     protected $dateFormat = 'Y-m-d H:i:s.u';
 
@@ -99,7 +135,7 @@ class Task extends Model
     }
 
     protected $fillable = [
-        'content_type', 'target_site_key', 'topic_limit', 'topic_settings', 'topic_config_version',
+        'content_type', 'target_site_key', 'project_id', 'topic_limit', 'topic_settings', 'topic_config_version',
         'name',
         'title_library_id',
         'image_library_id',
@@ -164,6 +200,7 @@ class Task extends Model
     protected function casts(): array
     {
         return [
+            'project_id' => 'integer',
             'topic_limit' => 'integer', 'topic_settings' => 'array', 'topic_config_version' => 'integer',
             'title_library_id' => 'integer',
             'image_library_id' => 'integer',
@@ -202,9 +239,15 @@ class Task extends Model
             'ai_quality_model_id' => 'integer',
             'ai_quality_pass_score' => 'integer',
             'ai_quality_manual_override_min_score' => 'integer',
+            'ai_quality_authorized_release_line' => 'integer',
             'model_access_admin_id' => 'integer',
             'model_access_policy_version' => 'integer',
         ];
+    }
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'project_id');
     }
 
     public function titleLibrary(): BelongsTo
@@ -237,12 +280,22 @@ class Task extends Model
         return $this->belongsTo(Prompt::class, 'ai_quality_prompt_id');
     }
 
+    public function isDraftOnly(): bool
+    {
+        return self::isDraftOnlyScope($this->publish_scope);
+    }
+
+    public function disablesDistribution(): bool
+    {
+        return self::disablesDistributionScope($this->publish_scope);
+    }
+
     /** Effective publication policy for both article and topic tasks. */
     public function requiresPublicationScope(): bool
     {
         return $this->content_type === 'topic'
             ? ($this->topic_settings['after'] ?? 'auto_publish') === 'auto_publish'
-            : ! (bool) $this->need_review;
+            : (! $this->isDraftOnly() && ! (bool) $this->need_review);
     }
 
     public function qualityModel(): BelongsTo
@@ -304,6 +357,14 @@ class Task extends Model
         return $this->hasMany(ArticleAiOptimizationRun::class);
     }
 
+    /** 面向托管站的任务：关联托管站渠道，或目标不是主站的专题任务。 */
+    public function scopeForHostedSite(Builder $query): void
+    {
+        $query->where(static fn (Builder $hosted) => $hosted
+            ->whereHas('distributionChannels', static fn (Builder $channels) => $channels->where('channel_type', DistributionChannel::TYPE_HOSTED_SITE))
+            ->orWhere(static fn (Builder $topics) => $topics->where('content_type', 'topic')->where('target_site_key', '!=', 'primary')));
+    }
+
     public function distributionChannels(): BelongsToMany
     {
         return $this->belongsToMany(DistributionChannel::class, 'task_distribution_channels')
@@ -311,5 +372,10 @@ class Task extends Model
             ->withTimestamps()
             ->orderByPivot('sort_order')
             ->orderBy('distribution_channels.id');
+    }
+
+    public function citySubsitePolicy(): HasOne
+    {
+        return $this->hasOne(TaskCitySubsitePolicy::class, 'task_id');
     }
 }

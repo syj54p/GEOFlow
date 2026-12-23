@@ -30,7 +30,7 @@ services:
     image: ${NODE_IMAGE:-node:22-bookworm-slim}
     container_name: geoflow-assets
     working_dir: /var/www/html
-    command: ["sh", "-lc", "npm ci --include=dev --no-audit --no-fund && npm run build"]
+    command: ["sh", "-lc", "npm ci --include=dev --no-audit --no-fund && npm run build && npm run build:harness"]
     volumes:
       - ./:/var/www/html
       - geoflow-node-modules:/var/www/html/node_modules
@@ -70,6 +70,10 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
+      GEOFLOW_LINK_POOL_THEME_SHARED_STORAGE: "true"
+      GEOFLOW_LINK_POOL_THEME_READBACK_BASE_URL: "http://web"
+      GEOFLOW_OUTBOUND_PRIVATE_TARGETS: "web:80,harness:3081,${GEOFLOW_OUTBOUND_PRIVATE_TARGETS:-}"
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-REMOTE_ADDR}"
       PHP_CLI_SERVER_WORKERS: "4"
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8080", "--no-reload"]
@@ -105,6 +109,10 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
+      GEOFLOW_LINK_POOL_THEME_SHARED_STORAGE: "true"
+      GEOFLOW_LINK_POOL_THEME_READBACK_BASE_URL: "http://web"
+      GEOFLOW_OUTBOUND_PRIVATE_TARGETS: "web:80,harness:3081,${GEOFLOW_OUTBOUND_PRIVATE_TARGETS:-}"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "-d", "memory_limit=256M", "artisan", "queue:work", "redis", "--queue=system-updates,geoflow,distribution,theme-replication,default", "--sleep=1", "--tries=1", "--timeout=930", "--memory=128", "--max-jobs=100", "--max-time=3600"]
@@ -117,11 +125,36 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # 分钟级的文章、标题、专题生成；副本数即同时生成数。未启动时由 queue 服务兜底执行。
+  generation-queue:
+    image: geoflow-app:latest
+    working_dir: /var/www/html
+    environment:
+      AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
+      GEOFLOW_LINK_POOL_THEME_SHARED_STORAGE: "true"
+      GEOFLOW_LINK_POOL_THEME_READBACK_BASE_URL: "http://web"
+      GEOFLOW_OUTBOUND_PRIVATE_TARGETS: "web:80,harness:3081,${GEOFLOW_OUTBOUND_PRIVATE_TARGETS:-}"
+      COMPOSER_ON_START: "false"
+      AUTO_MIGRATE: "false"
+    command: ["php", "-d", "memory_limit=256M", "artisan", "queue:work", "redis", "--queue=geoflow-generation,theme-replication", "--sleep=1", "--tries=1", "--timeout=930", "--memory=128", "--max-jobs=100", "--max-time=3600"]
+    mem_limit: ${GENERATION_QUEUE_CONTAINER_MEMORY_LIMIT:-384m}
+    stop_grace_period: 960s
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      replicas: ${GEOFLOW_TASK_GENERATION_CONCURRENCY:-2}
+
   ai-quality-queue:
     image: geoflow-app:latest
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "-d", "memory_limit=256M", "artisan", "geoflow:work-ai-quality", "front"]
@@ -142,11 +175,32 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "-d", "memory_limit=192M", "artisan", "geoflow:work-ai-quality", "backfill"]
     mem_limit: ${AI_QUALITY_BACKFILL_QUEUE_CONTAINER_MEMORY_LIMIT:-256m}
     stop_grace_period: ${GEOFLOW_AI_QUALITY_STOP_GRACE_PERIOD:-260s}
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  ai-quality-deadlines-queue:
+    image: geoflow-app:latest
+    container_name: geoflow-ai-quality-deadlines-queue
+    working_dir: /var/www/html
+    environment:
+      AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_OPTIMIZE: "false"
+      AUTO_CACHE_VIEWS: "false"
+      COMPOSER_ON_START: "false"
+      AUTO_MIGRATE: "false"
+    command: ["php", "-d", "memory_limit=128M", "artisan", "geoflow:work-ai-quality", "deadlines"]
+    mem_limit: 192m
+    stop_grace_period: 40s
     volumes:
       - ./:/var/www/html
     depends_on:
@@ -160,6 +214,7 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "-d", "memory_limit=256M", "artisan", "geoflow:work-ai-optimization"]
@@ -178,6 +233,7 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "-d", "memory_limit=160M", "artisan", "queue:work", "redis", "--queue=knowledge", "--sleep=1", "--tries=1", "--timeout=210", "--memory=128", "--max-jobs=20", "--max-time=1800"]
@@ -196,6 +252,7 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "artisan", "schedule:work"]
@@ -212,6 +269,7 @@ services:
     working_dir: /var/www/html
     environment:
       AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
       COMPOSER_ON_START: "false"
       AUTO_MIGRATE: "false"
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
@@ -222,6 +280,33 @@ services:
     depends_on:
       init:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  harness:
+    image: geoflow-app:latest
+    container_name: geoflow-harness
+    working_dir: /var/www/html
+    entrypoint: []
+    env_file:
+      - ./.env
+    environment:
+      AUTO_FIX_STORAGE_PERMISSIONS: "false"
+      AUTO_CACHE_VIEWS: "false"
+      GEOFLOW_HARNESS_HOST: "0.0.0.0"
+      GEOFLOW_HARNESS_PORT: "${GEOFLOW_HARNESS_PORT:-3081}"
+      GEOFLOW_LARAVEL_INTERNAL_URL: "http://app:8080"
+    command: ["node", "packages/geoflow-harness/dist/server.mjs"]
+    expose:
+      - "3081"
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      assets:
+        condition: service_completed_successfully
+      app:
+        condition: service_started
     restart: unless-stopped
 
 volumes:

@@ -25,8 +25,9 @@ class AdminAuthController extends Controller
 
     public function showLoginForm(Request $request): View|RedirectResponse
     {
-        if (Auth::guard('admin')->check()) {
-            return redirect()->route('admin.dashboard');
+        $admin = Auth::guard('admin')->user();
+        if ($admin instanceof Admin) {
+            return redirect()->route($admin->homeRoute());
         }
 
         return view('admin.auth.login', [
@@ -48,14 +49,7 @@ class AdminAuthController extends Controller
             return $this->temporaryLockoutResponse($username, $ipAddress);
         }
 
-        /** @var Admin|null $targetAdmin */
-        $targetAdmin = Admin::query()->where('username', $username)->first();
-        if ($targetAdmin instanceof Admin && $this->adminLoginLockService->isLocked($targetAdmin)) {
-            return back()->withErrors([
-                'username' => __('admin.login.error.account_locked'),
-            ])->onlyInput('username');
-        }
-
+        // 停用或锁定的账号与密码错误返回同一提示：既不确认账号存在，也不让人在锁定期内继续验证密码。
         // 后台以长期维护为主，默认保持登录 30 天，避免频繁掉线影响管理操作。
         $remember = $request->has('remember') ? $request->boolean('remember') : true;
 
@@ -87,7 +81,7 @@ class AdminAuthController extends Controller
             'username' => (string) $admin->username,
         ]);
 
-        return redirect()->intended(route('admin.dashboard'));
+        return redirect()->intended(route($admin->homeRoute()));
     }
 
     private function temporaryLockoutResponse(string $username, string $ipAddress): RedirectResponse

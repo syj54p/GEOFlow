@@ -98,6 +98,7 @@ return [
 
     'waits' => [
         'redis:geoflow' => 60,
+        'redis:geoflow-generation' => 900,
         'redis:distribution' => 60,
         'redis:knowledge' => 60,
         'redis:'.trim((string) env('GEOFLOW_AI_QUALITY_QUEUE', 'ai-quality')) => 10,
@@ -217,6 +218,21 @@ return [
             'timeout' => 930,
             'nice' => 0,
         ],
+        // 分钟级生成任务独占进程，发布、分发等快速任务由 supervisor-1 处理。
+        'supervisor-generation' => [
+            'connection' => 'redis',
+            'queue' => ['geoflow-generation', 'theme-replication'],
+            'balance' => false,
+            // Redis 只保留有空闲名额的执行，自动伸缩看不到积压；固定进程数才能用满并发上限。
+            'minProcesses' => max(1, min(64, (int) env('GEOFLOW_TASK_GENERATION_CONCURRENCY', 2))),
+            'maxProcesses' => max(1, min(64, (int) env('GEOFLOW_TASK_GENERATION_CONCURRENCY', 2))),
+            'maxTime' => 3600,
+            'maxJobs' => 100,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 930,
+            'nice' => 5,
+        ],
         'supervisor-knowledge' => [
             'connection' => 'redis',
             'queue' => ['knowledge'],
@@ -239,6 +255,19 @@ return [
             'memory' => 128,
             'tries' => 1,
             'timeout' => max(75, min(950, (int) env('GEOFLOW_AI_QUALITY_WORKER_TIMEOUT_SECONDS', 250))),
+            'force' => true,
+            'nice' => 0,
+        ],
+        'supervisor-ai-quality-deadlines' => [
+            'connection' => 'redis',
+            'queue' => ['ai-quality-deadlines'],
+            'balance' => 'simple',
+            'maxProcesses' => 1,
+            'maxTime' => 1800,
+            'maxJobs' => 1000,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 35,
             'force' => true,
             'nice' => 0,
         ],

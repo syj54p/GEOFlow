@@ -102,8 +102,8 @@ class ArticlePermalinkPattern
     {
         $reserved = [
             '_boost', '_debugbar', 'about', 'admin', 'api', 'app', 'archive', 'assets', 'broadcasting', 'build',
-            'category', 'config.php', 'css', 'favicon.ico', 'forms', 'geoflow-agent', 'horizon',
-            'images', 'index.php', 'js', 'livewire', 'locations', 'llms-full.txt', 'llms.txt', 'robots.txt', 'sanctum',
+            'category', 'cities', 'config.php', 'css', 'favicon.ico', 'forms', 'geoflow-agent', 'horizon',
+            'images', 'index.php', 'internal', 'js', 'livewire', 'locations', 'llms-full.txt', 'llms.txt', 'robots.txt', 'sanctum',
             'sitemap.txt', 'sitemap.xml', 'sitemaps', 'storage',
             'theme-assets', 'themes', 'topics', 'up', 'vendor',
         ];

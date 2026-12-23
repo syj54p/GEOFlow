@@ -22,12 +22,15 @@ __pycache__/
 /.zed
 /auth.json
 /node_modules
+/packages/geoflow-harness/dist
 /public/build
 /public/hot
 /public/storage
 /storage/*.key
 /storage/pail
 /vendor
+/packages/geoflow-cli/vendor/
+/storage/framework/geoflow-upgrades/apply.lock
 Homestead.json
 Homestead.yaml
 Thumbs.db

@@ -2,6 +2,7 @@
 
 namespace App\Services\GeoFlow;
 
+use App\Data\Admin\ProjectScope;
 use App\Data\Api\TaskRunData;
 use App\Exceptions\AiModelAccessException;
 use App\Exceptions\ApiException;
@@ -20,6 +21,7 @@ use App\Models\TaskRun;
 use App\Models\TaskSchedule;
 use App\Models\TitleLibrary;
 use App\Services\Admin\AdminAiModelAccessResolver;
+use App\Services\CitySubsites\CitySubsiteSyncTaskService;
 use App\Services\GeoFlow\Distribution\PlatformWeb\PlatformWebDistributionBridge;
 use App\Services\HostedSites\HostedSiteAllocationRequestService;
 use App\Services\Topics\TopicTaskService;
@@ -172,8 +174,9 @@ class TaskLifecycleService
         int $perPage = 20,
         array $filters = [],
         ?Admin $modelViewer = null,
+        ?ProjectScope $projectScope = null,
     ): array {
-        $result = $this->taskMonitoringQueryService->listTasksPaginated($page, $perPage, $filters, $modelViewer);
+        $result = $this->taskMonitoringQueryService->listTasksPaginated($page, $perPage, $filters, $modelViewer, $projectScope);
         $result['items'] = array_map(fn (array $task): array => [
             ...$task,
             'effective_configuration' => $this->taskConfigurationCapabilities($task),
@@ -502,8 +505,9 @@ class TaskLifecycleService
         $samplingWasDisabled = false;
         $preserveWorkflowArticleIds = [];
         $thresholdsOnlyChanged = false;
+        $lineAuthorized = false;
 
-        DB::transaction(function () use (&$thresholdsOnlyChanged, &$qualityConfigurationChanged, &$qualityControlConfigurationChanged, &$optimizationLevelChanged, &$optimizationWasDisabled, &$samplingWasDisabled, &$preserveWorkflowArticleIds, $normalized, $knowledgeBaseIdsProvided, $knowledgeBaseIds, $status, $taskId, $canManageHostedTask, $auditAdminId, $apiTokenId, $qualityConfigurationRequested, $expectedQualityVersion, $accessAdmin): void {
+        DB::transaction(function () use (&$thresholdsOnlyChanged, &$lineAuthorized, &$qualityConfigurationChanged, &$qualityControlConfigurationChanged, &$optimizationLevelChanged, &$optimizationWasDisabled, &$samplingWasDisabled, &$preserveWorkflowArticleIds, $normalized, $knowledgeBaseIdsProvided, $knowledgeBaseIds, $status, $taskId, $canManageHostedTask, $auditAdminId, $apiTokenId, $qualityConfigurationRequested, $expectedQualityVersion, $accessAdmin): void {
             $current = Task::query()
                 ->whereKey($taskId)
                 ->lockForUpdate()
@@ -529,6 +533,7 @@ class TaskLifecycleService
                     'ai_quality_model_id',
                     'ai_quality_pass_score',
                     'ai_quality_manual_override_min_score',
+                    'ai_quality_authorized_release_line',
                     'ai_model_id',
                     'model_selection_mode',
                     'publish_scope',
@@ -647,6 +652,14 @@ class TaskLifecycleService
                     $changedQualityFields[] = $field;
                 }
             }
+            $releaseLineChanged = in_array('ai_quality_manual_override_min_score', $changedQualityFields, true);
+            $lineAuthorized = $releaseLineChanged && $accessAdmin?->hasPermission(ArticleAiQualityReleaseService::REFUSED_PERMISSION);
+            if ($releaseLineChanged) {
+                // 其他账号首次调整时记下原来的放行线，之后以超级管理员的设定为准。
+                $normalized['ai_quality_authorized_release_line'] = $lineAuthorized
+                    ? (int) $normalized['ai_quality_manual_override_min_score']
+                    : (int) ($current->ai_quality_authorized_release_line ?? $current->ai_quality_manual_override_min_score);
+            }
             $thresholdsOnlyChanged = $normalizedCurrentKnowledgeBaseIds === $normalizedEffectiveKnowledgeBaseIds
                 && $changedQualityFields !== []
                 && array_diff($changedQualityFields, ['ai_quality_pass_score', 'ai_quality_manual_override_min_score']) === [];
@@ -690,6 +703,11 @@ class TaskLifecycleService
             }
             if ($qualityControlConfigurationChanged) {
                 $normalized['ai_quality_config_version'] = $this->taskConfigurationVersion($current) + 1;
+            }
+
+            if (array_key_exists('publish_scope', $normalized)
+                && Task::isDraftOnlyScope((string) $normalized['publish_scope'])) {
+                $normalized['next_publish_at'] = null;
             }
 
             if (! empty($normalized)) {
@@ -774,7 +792,8 @@ class TaskLifecycleService
         });
 
         if ($qualityConfigurationChanged) {
-            $recalculated = $thresholdsOnlyChanged ? app(ArticleAiQualityThresholdRecalculator::class)->forTask($taskId) : [];
+            $recalculated = $thresholdsOnlyChanged
+                ? app(ArticleAiQualityThresholdRecalculator::class)->forTask($taskId, $lineAuthorized) : [];
             $this->articleAiQualityInvalidationService->invalidateTask(
                 $taskId,
                 '任务质检配置或知识依据已更新',
@@ -978,6 +997,25 @@ class TaskLifecycleService
         ];
     }
 
+    public function assertRestorable(int $taskId, int $trashSequence, bool $canManageProtectedTask, bool $lock = false): void
+    {
+        $retentionCutoff = now()
+            ->subDays(Task::TRASH_RETENTION_DAYS)
+            ->format('Y-m-d H:i:s.u');
+        $trashEntry = DB::table('task_trash_entries')
+            ->where('task_id', $taskId)
+            ->where('sequence', $trashSequence)
+            ->where('deleted_at', '>', $retentionCutoff)
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->first(['task_id', 'requires_super_admin_restore']);
+        if (! $trashEntry) {
+            throw new ApiException('task_restore_unavailable', '任务已超过垃圾箱保留期限', 409);
+        }
+        if ((bool) $trashEntry->requires_super_admin_restore && ! $canManageProtectedTask) {
+            throw new ApiException('forbidden', '该任务只能由超级管理员恢复', 403);
+        }
+    }
+
     /**
      * 从任务垃圾箱恢复任务主记录，并保持安全的暂停状态。
      *
@@ -1009,21 +1047,7 @@ class TaskLifecycleService
                 throw new ApiException('task_not_found', '任务不存在或已恢复', 404);
             }
 
-            $retentionCutoff = now()
-                ->subDays(Task::TRASH_RETENTION_DAYS)
-                ->format('Y-m-d H:i:s.u');
-            $trashEntry = DB::table('task_trash_entries')
-                ->where('task_id', $taskId)
-                ->where('sequence', $trashSequence)
-                ->where('deleted_at', '>', $retentionCutoff)
-                ->lockForUpdate()
-                ->first(['task_id', 'requires_super_admin_restore']);
-            if (! $trashEntry) {
-                throw new ApiException('task_restore_unavailable', '任务已超过垃圾箱保留期限', 409);
-            }
-            if ((bool) $trashEntry->requires_super_admin_restore && ! $canManageProtectedTask) {
-                throw new ApiException('forbidden', '该任务只能由超级管理员恢复', 403);
-            }
+            $this->assertRestorable($taskId, $trashSequence, $canManageProtectedTask, true);
 
             $task->forceFill([
                 'status' => 'paused',
@@ -1066,9 +1090,10 @@ class TaskLifecycleService
         bool $canManageHostedTask = false,
         Admin|int|null $operator = null,
         ?Admin $responseViewer = null,
+        bool $accountRequest = false,
     ): array {
         $this->ensureTaskExists($taskId);
-        $jobId = DB::transaction(function () use ($taskId, $enqueueNow, $canManageHostedTask, $operator): ?int {
+        $jobId = DB::transaction(function () use ($taskId, $enqueueNow, $canManageHostedTask, $operator, $accountRequest): ?int {
             $task = Task::query()
                 ->whereKey($taskId)
                 ->lockForUpdate()
@@ -1079,7 +1104,12 @@ class TaskLifecycleService
                 abort_unless($actor instanceof Admin, 403);
                 app(TopicTaskService::class)->start($task, $actor, false);
 
-                return $enqueueNow ? $this->queueService->enqueueTaskJob($taskId, 'generate_topic', ['source' => 'api_manual_start']) : null;
+                return $enqueueNow ? $this->queueService->enqueueTaskJob($taskId, 'generate_topic', ['source' => $accountRequest ? 'account_enqueue' : 'api_manual_start']) : null;
+            }
+            if ($task->content_type === CitySubsiteSyncTaskService::CONTENT_TYPE) {
+                $this->activateTask($taskId, ! $enqueueNow);
+
+                return $enqueueNow ? $this->queueService->enqueueTaskJob($taskId, 'city_subsite_sync', ['source' => 'api_manual_start']) : null;
             }
             $this->taskTitleReadinessService->assertCanActivate(
                 $this->taskTitleReadinessService->inspectTask($task),
@@ -1092,7 +1122,7 @@ class TaskLifecycleService
             $this->activateTask($taskId, ! $enqueueNow);
             $jobId = null;
             if ($enqueueNow) {
-                $jobId = $this->queueService->enqueueTaskJob($taskId, 'generate_article', ['source' => 'api_manual_start']);
+                $jobId = $this->queueService->enqueueTaskJob($taskId, 'generate_article', ['source' => $accountRequest ? 'account_enqueue' : 'api_manual_start']);
                 if ($jobId !== null) {
                     Task::query()->whereKey($taskId)->update([
                         'next_run_at' => now()->addSeconds(60),
@@ -1194,17 +1224,7 @@ class TaskLifecycleService
             if (! $task) {
                 throw new ApiException('task_not_found', '任务不存在', 404);
             }
-            $this->assertCanManageHostedTask($task, $canManageHostedTask);
-
-            if (($task->status ?? 'paused') !== 'active' || (int) ($task->schedule_enabled ?? 1) !== 1) {
-                throw new ApiException('task_not_active', '任务未启用，无法入队', 409);
-            }
-
-            $this->activationGuard()->assertCanActivate($task, $operator);
-            $this->taskTitleReadinessService->assertCanActivate(
-                $this->taskTitleReadinessService->inspectTask($task),
-                409,
-            );
+            $this->assertEnqueueReady($task, $canManageHostedTask, $operator);
 
             return $this->queueService->enqueueTaskJob($taskId, $jobType, $payload);
         });
@@ -1217,6 +1237,22 @@ class TaskLifecycleService
             'job_id' => $jobId,
             'status' => 'pending',
         ];
+    }
+
+    public function assertEnqueueReady(Task $task, bool $canManageHostedTask, Admin|int|null $operator): void
+    {
+        $this->assertCanManageHostedTask($task, $canManageHostedTask);
+
+        if (($task->status ?? 'paused') !== 'active' || (int) ($task->schedule_enabled ?? 1) !== 1) {
+            throw new ApiException('task_not_active', '任务未启用，无法入队', 409);
+        }
+
+        $this->activationGuard()->assertCanActivate($task, $operator);
+        $this->taskTitleReadinessService->assertCanActivate(
+            $this->taskTitleReadinessService->inspectTask($task),
+            409,
+        );
+
     }
 
     private function assertCanManageHostedTask(Task $task, bool $canManageHostedTask): bool
@@ -1555,13 +1591,13 @@ class TaskLifecycleService
 
         if (array_key_exists('publish_scope', $data)) {
             $publishScope = trim((string) $data['publish_scope']);
-            if (! in_array($publishScope, ['local_and_distribution', 'distribution_only', 'local_only'], true)) {
+            if (! in_array($publishScope, Task::publishScopes(), true)) {
                 $fieldErrors['publish_scope'] = '发布范围无效';
             } else {
                 $output['publish_scope'] = $publishScope;
             }
         } elseif (! $isUpdate) {
-            $output['publish_scope'] = 'local_and_distribution';
+            $output['publish_scope'] = Task::PUBLISH_SCOPE_LOCAL_AND_DISTRIBUTION;
         }
 
         if (array_key_exists('distribution_strategy', $data)) {

@@ -161,10 +161,10 @@ Schedule::command('geoflow:reconcile-ai-optimization')
     ->onOneServer()
     ->withoutOverlapping(2);
 
-Schedule::command('geoflow:converge-ai-quality')
-    ->everyFiveSeconds()
+Schedule::command('geoflow:converge-ai-quality --deadlines-only')
+    ->everyMinute()
     ->onOneServer()
-    ->withoutOverlapping(1);
+    ->withoutOverlapping(2);
 
 Schedule::command('geoflow:ai-quality-health --json')
     ->everyMinute()
@@ -235,3 +235,7 @@ Schedule::command('geoflow:prune-crawler-raw-events')
     ->dailyAt('03:15')
     ->onOneServer()
     ->withoutOverlapping(30);
+
+Schedule::command('geoflow:rollout-city-subsites')->everyTenMinutes()->onOneServer()->withoutOverlapping(5);
+
+Schedule::command('geoflow:reconcile-city-subsites --limit=500')->everyFifteenMinutes()->onOneServer()->withoutOverlapping(10);
