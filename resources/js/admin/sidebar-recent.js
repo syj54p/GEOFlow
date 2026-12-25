@@ -156,7 +156,7 @@ export function setupSidebarRecent({
                 if (!reset && state.nextCursor) url.searchParams.set('cursor', state.nextCursor);
                 const response = await fetcher(url, {
                     credentials: 'same-origin',
-                    headers: { Accept: 'application/json' },
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                     signal: controller.signal,
                 });
                 if (!response.ok) throw new Error(`Recent activity request failed with ${response.status}`);

@@ -95,6 +95,23 @@ class AdminCrawlerManagementTest extends TestCase
             ->assertSee('&lt;REPLACE_WITH_SERVER_INGEST_TOKEN&gt;', false);
     }
 
+    public function test_locale_switch_returns_to_deployment_after_background_recent_read_without_referrer(): void
+    {
+        config(['geoflow.admin_ui_v3_enabled' => true]);
+        $server = $this->server();
+        $this->actingAs($this->admin(), 'admin');
+        $deploymentUrl = route('admin.crawler-monitor.servers.deployment', ['serverId' => $server->id]);
+        $this->get($deploymentUrl)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->getJson(route('admin.recent.index', ['limit' => 10]), ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk();
+        $this->assertSame($deploymentUrl, session()->previousUrl());
+
+        $this->get(route('admin.locale.switch', ['locale' => 'pt_BR']))
+            ->assertRedirect($deploymentUrl)->assertSessionHas('locale', 'pt_BR');
+        $response = $this->get($deploymentUrl)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+    }
+
     public function test_rotation_requires_confirmation_and_immediately_revokes_the_old_ingest_token(): void
     {
         $this->auditTable();
