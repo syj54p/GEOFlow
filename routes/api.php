@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\V1\CrawlerIngestController;
 use App\Http\Controllers\Api\V1\CrawlerMonitorApiController;
 use App\Http\Controllers\Api\V1\GeoDiagnosisController;
 use App\Http\Controllers\Api\V1\JobController;
+use App\Http\Controllers\Api\V1\LocalEntityController;
 use App\Http\Controllers\Api\V1\ManagementOperationController;
 use App\Http\Controllers\Api\V1\ManagementSessionController;
 use App\Http\Controllers\Api\V1\ManagementSiteController;
@@ -247,6 +248,15 @@ Route::prefix('v1')
             Route::post('articles/{article}/trash', [ArticleController::class, 'trash'])
                 ->whereNumber('article')
                 ->middleware(['api.scope:articles:write', 'throttle:60,1']);
+
+            // local-entities:* — 供外部桥接站点（如 df_geo_bridge）拉取已发布线下实体与 JSON-LD
+            Route::get('local-entities', [LocalEntityController::class, 'index'])
+                ->middleware('api.scope:articles:read')
+                ->name('api.v1.local-entities.index');
+            Route::get('local-entities/{entity}', [LocalEntityController::class, 'show'])
+                ->where('entity', '[0-9A-Za-z_-]+')
+                ->middleware('api.scope:articles:read')
+                ->name('api.v1.local-entities.show');
 
             // skills:* — Skill 集成 API（yao-meta-skill）
             Route::prefix('skills')->name('api.v1.skills.')->group(function (): void {
