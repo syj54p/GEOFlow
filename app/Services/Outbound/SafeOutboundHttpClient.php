@@ -314,6 +314,19 @@ final class SafeOutboundHttpClient
             }
         }
 
+        // 允许已启用的 GEOInflow Lite 本机/内网直连目标（仅精确匹配管理员配置的 host:port）
+        $lite = app(\App\Services\GeoFlow\GeoInflowLiteConfig::class)->all();
+        if ($lite['enabled'] && $lite['internal_url'] !== '') {
+            $parsed = parse_url($lite['internal_url']);
+            if (is_array($parsed) && isset($parsed['host'])) {
+                $liteHost = strtolower((string) $parsed['host']);
+                $litePort = (int) ($parsed['port'] ?? (($parsed['scheme'] ?? 'http') === 'https' ? 443 : 80));
+                if ($liteHost.':'.$litePort === $expected) {
+                    return true;
+                }
+            }
+        }
+
         return false;
     }
 

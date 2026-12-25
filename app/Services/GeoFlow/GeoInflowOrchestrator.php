@@ -14,6 +14,7 @@ use App\Services\Admin\Analytics\AnalyticsFilter;
 use App\Services\Admin\Analytics\AnalyticsLogFilter;
 use App\Services\Admin\Analytics\AnalyticsLogQueryService;
 use App\Services\Admin\Analytics\DistributionAnalyticsService;
+use App\Services\Site\ArticlePermalinkService;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -30,6 +31,8 @@ final class GeoInflowOrchestrator
         private readonly AnalyticsLogQueryService $trafficService,
         private readonly ArticleGeoRewriteTierResolver $tierResolver,
         private readonly ContentFactoryOrchestrator $factoryOrchestrator,
+        private readonly ?GeoInflowLiteClient $liteClient = null,
+        private readonly ?ArticlePermalinkService $articlePermalinks = null,
     ) {}
 
     /**
@@ -146,10 +149,19 @@ final class GeoInflowOrchestrator
      */
     public function dashboard(): array
     {
+        $liteConfig = app(GeoInflowLiteConfig::class)->all();
+        $liteOverview = $this->liteClient?->isReady() ? $this->liteClient->overview('7d') : null;
+
         return [
             'summary' => $this->buildSummary(),
             'recent_actions' => $this->getRecentActions(10),
             'pending_actions' => $this->getPendingActions(),
+            'lite' => [
+                'enabled' => $liteConfig['enabled'],
+                'ready' => $this->liteClient?->isReady() ?? false,
+                'base_url' => $liteConfig['base_url'],
+                'overview' => $liteOverview,
+            ],
         ];
     }
 
@@ -211,6 +223,32 @@ final class GeoInflowOrchestrator
         $days = (int) config('geoflow.geo_inflow.traffic_evaluation_days', 7);
         $threshold = (int) config('geoflow.geo_inflow.traffic_pv_threshold', 100);
         $severity = (int) config('geoflow.geo_inflow.traffic_severity', 1);
+        $aiCrawlThreshold = (int) config('geoflow.geo_inflow.lite.ai_crawl_threshold', 0);
+
+        $liteMetrics = $this->getArticleLiteMetrics($article, $days);
+        if ($liteMetrics !== null) {
+            $pv = $liteMetrics['pv'];
+            $aiCrawls = $liteMetrics['ai'];
+            $aiRef = $liteMetrics['ai_ref'];
+
+            if ($pv < $threshold) {
+                return [
+                    'needs_action' => true,
+                    'reason' => "发布 {$days} 天 PV {$pv}（GEOInflow Lite：AI 抓取 {$aiCrawls} 次，AI 引荐 {$aiRef} 次）低于阈值 {$threshold}",
+                    'severity' => $severity,
+                ];
+            }
+
+            if ($aiCrawlThreshold > 0 && $aiCrawls < $aiCrawlThreshold) {
+                return [
+                    'needs_action' => true,
+                    'reason' => "发布 {$days} 天 AI 爬虫抓取 {$aiCrawls} 次（AI 引荐 {$aiRef} 次）低于阈值 {$aiCrawlThreshold}",
+                    'severity' => $severity,
+                ];
+            }
+
+            return ['needs_action' => false, 'reason' => '', 'severity' => 0];
+        }
 
         $pv = $this->getArticleTraffic($article, $days);
 
@@ -366,6 +404,33 @@ final class GeoInflowOrchestrator
                 'article_id' => (int) $article->id,
                 'error' => $e->getMessage(),
             ]);
+            return null;
+        }
+    }
+
+    /**
+     * 优先从 GEOInflow Lite 拉取单篇文章路径的真人 PV、AI 抓取与 AI 引荐数据。
+     *
+     * @return array{pv: int, ai: int, ai_ref: int, bots: list<array{name: string, n: int}>}|null
+     */
+    private function getArticleLiteMetrics(Article $article, int $days): ?array
+    {
+        if ($this->liteClient === null || ! $this->liteClient->isReady()) {
+            return null;
+        }
+
+        try {
+            $path = $this->articlePermalinks !== null
+                ? $this->articlePermalinks->path($article)
+                : '/article/'.rawurlencode((string) $article->slug);
+
+            return $this->liteClient->pageMetrics($path, $days);
+        } catch (\Throwable $e) {
+            Log::warning('GEOInflow: Failed to get article Lite metrics', [
+                'article_id' => (int) $article->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return null;
         }
     }

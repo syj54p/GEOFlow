@@ -3009,6 +3009,7 @@ return [
             'traffic' => 'Traffic',
             'ai_visibility' => 'AI Visibility',
             'geo_inflow' => 'GEO Inflow',
+            'geo_inflow_lite' => 'GEOInflow Lite',
             'leads' => 'Lead Conversion',
             'distribution' => 'Distribution',
         ],

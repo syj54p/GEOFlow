@@ -567,6 +567,13 @@ Route::prefix($adminPrefix)->name('admin.')->middleware(['admin.locale'])->group
 
         Route::prefix('geo-inflow')->name('geo-inflow.')->group(function () {
             Route::get('/', [GeoInflowController::class, 'index'])->name('index');
+            Route::get('lite', [GeoInflowController::class, 'lite'])->name('lite');
+            Route::post('lite/settings', [GeoInflowController::class, 'saveLiteSettings'])
+                ->middleware('throttle:admin-sensitive')
+                ->name('lite.settings');
+            Route::post('lite/test', [GeoInflowController::class, 'testLiteConnection'])
+                ->middleware('throttle:60,1')
+                ->name('lite.test');
             Route::get('dashboard', [GeoInflowController::class, 'dashboard'])
                 ->middleware('throttle:120,1')
                 ->name('dashboard');

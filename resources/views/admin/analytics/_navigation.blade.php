@@ -10,6 +10,7 @@
     $analyticsNavigation[] = ['key' => 'traffic', 'route' => 'admin.analytics.traffic', 'tone' => 'bg-cyan-500'];
     $analyticsNavigation[] = ['key' => 'ai_visibility', 'route' => 'admin.analytics.ai-visibility', 'tone' => 'bg-violet-500'];
     $analyticsNavigation[] = ['key' => 'geo_inflow', 'route' => 'admin.geo-inflow.index', 'tone' => 'bg-rose-500'];
+    $analyticsNavigation[] = ['key' => 'geo_inflow_lite', 'route' => 'admin.geo-inflow.lite', 'tone' => 'bg-indigo-500'];
     $analyticsNavigation[] = ['key' => 'leads', 'route' => 'admin.analytics.leads', 'tone' => 'bg-amber-500'];
     if ($currentAdmin instanceof \App\Models\Admin && $currentAdmin->canManageProtectedWorkflows()) {
         $analyticsNavigation[] = ['key' => 'distribution', 'route' => 'admin.analytics.distribution', 'tone' => 'bg-slate-600'];

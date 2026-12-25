@@ -8,8 +8,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Models\GeoInflowAction;
 use App\Models\Task;
+use App\Services\GeoFlow\GeoInflowLiteClient;
+use App\Services\GeoFlow\GeoInflowLiteConfig;
 use App\Services\GeoFlow\GeoInflowOrchestrator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -17,6 +20,8 @@ class GeoInflowController extends Controller
 {
     public function __construct(
         private readonly GeoInflowOrchestrator $orchestrator,
+        private readonly GeoInflowLiteConfig $liteConfig,
+        private readonly GeoInflowLiteClient $liteClient,
     ) {}
 
     /**
@@ -34,6 +39,68 @@ class GeoInflowController extends Controller
             'recentActions' => $dashboard['recent_actions'],
             'pendingActions' => $dashboard['pending_actions'],
         ]);
+    }
+
+    /**
+     * GEOInflow Lite 嵌入式控制台与接入配置页。
+     */
+    public function lite(): View
+    {
+        $config = $this->liteConfig->all();
+        $iframeUrl = $this->liteConfig->iframeUrl();
+        $health = $config['enabled'] ? $this->liteClient->health() : null;
+        $overview = $this->liteClient->isReady() ? $this->liteClient->overview('7d') : null;
+
+        return view('admin.geo-inflow.lite', [
+            'pageTitle' => __('admin.analytics.navigation.geo_inflow_lite'),
+            'activeMenu' => 'analytics',
+            'analyticsPage' => 'geo_inflow_lite',
+            'liteConfig' => $config,
+            'iframeUrl' => $iframeUrl,
+            'trackerSnippet' => $this->liteConfig->trackerScriptTag(),
+            'liteHealth' => $health,
+            'liteOverview' => $overview,
+        ]);
+    }
+
+    /**
+     * 保存 GEOInflow Lite 整合配置。
+     */
+    public function saveLiteSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'base_url' => ['nullable', 'string', 'max:255'],
+            'internal_url' => ['nullable', 'string', 'max:255'],
+            'site_id' => ['nullable', 'string', 'max:64', 'regex:/^[a-zA-Z0-9_-]*$/'],
+            'report_token' => ['nullable', 'string', 'max:255'],
+            'clear_report_token' => ['nullable', 'boolean'],
+            'inject_tracker' => ['nullable', 'boolean'],
+        ]);
+
+        $this->liteConfig->save([
+            'enabled' => $request->boolean('enabled'),
+            'base_url' => (string) ($validated['base_url'] ?? '/stats'),
+            'internal_url' => (string) ($validated['internal_url'] ?? 'http://127.0.0.1:8931'),
+            'site_id' => (string) ($validated['site_id'] ?? ''),
+            'report_token' => (string) ($validated['report_token'] ?? ''),
+            'clear_report_token' => $request->boolean('clear_report_token'),
+            'inject_tracker' => $request->boolean('inject_tracker'),
+        ]);
+
+        return redirect()
+            ->route('admin.geo-inflow.lite')
+            ->with('status', 'GEOInflow Lite 整合配置已保存');
+    }
+
+    /**
+     * 测试 GEOInflow Lite 健康检查、只读令牌与站点匹配状态。
+     */
+    public function testLiteConnection(): JsonResponse
+    {
+        $result = $this->liteClient->verifyConnection();
+
+        return response()->json(['data' => $result], $result['ok'] ? 200 : 502);
     }
 
     /**

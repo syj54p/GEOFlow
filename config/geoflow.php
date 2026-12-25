@@ -386,6 +386,18 @@ return [
         'action_severity_heavy' => max(1, min(10, (int) env('GEOFLOW_INFLOW_ACTION_HEAVY', 5))),
         'action_severity_medium' => max(1, min(10, (int) env('GEOFLOW_INFLOW_ACTION_MEDIUM', 3))),
         'action_severity_light' => max(1, min(10, (int) env('GEOFLOW_INFLOW_ACTION_LIGHT', 1))),
+
+        // GEOInflow Lite 轻量统计引擎整合配置（后台设置页可覆盖）
+        'lite' => [
+            'enabled' => filter_var(env('GEOFLOW_INFLOW_LITE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'base_url' => (string) env('GEOFLOW_INFLOW_LITE_BASE_URL', '/stats'),
+            'internal_url' => (string) env('GEOFLOW_INFLOW_LITE_INTERNAL_URL', 'http://127.0.0.1:8931'),
+            'site_id' => (string) env('GEOFLOW_INFLOW_LITE_SITE_ID', ''),
+            'report_token' => (string) env('GEOFLOW_INFLOW_LITE_REPORT_TOKEN', ''),
+            'inject_tracker' => filter_var(env('GEOFLOW_INFLOW_LITE_INJECT_TRACKER', true), FILTER_VALIDATE_BOOLEAN),
+            'timeout_seconds' => max(1, min(30, (int) env('GEOFLOW_INFLOW_LITE_TIMEOUT', 5))),
+            'ai_crawl_threshold' => max(0, (int) env('GEOFLOW_INFLOW_LITE_AI_CRAWL_THRESHOLD', 0)),
+        ],
     ],
 
     // 本地上传根目录（绝对路径）

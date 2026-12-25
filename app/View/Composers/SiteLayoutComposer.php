@@ -8,6 +8,7 @@ use App\Models\CitySubsiteConfig;
 use App\Models\HostedSiteProfile;
 use App\Models\LocalEntity;
 use App\Services\CitySubsites\CitySubsiteInterlinkService;
+use App\Services\GeoFlow\GeoInflowLiteConfig;
 use App\Services\Site\SiteScopedArticleQuery;
 use App\Services\Site\SiteUrlGenerator;
 use App\Support\Site\CurrentSite;
@@ -43,6 +44,12 @@ final class SiteLayoutComposer
         $filingUrl = trim((string) ($map['filing_url'] ?? ''));
         $preview = app(SiteThemePreviewContext::class)->isActive();
         $analyticsCode = $preview ? '' : (string) ($map['analytics_code'] ?? '');
+        if (! $preview) {
+            $liteTag = app(GeoInflowLiteConfig::class)->trackerScriptTag();
+            if ($liteTag !== '' && ! str_contains($analyticsCode, 't.js?s=')) {
+                $analyticsCode = trim($analyticsCode) === '' ? $liteTag : $analyticsCode."\n".$liteTag;
+            }
+        }
         $categories = $preview ? $this->loadNavigationCategories() : $this->cachedNavigationCategories();
 
         $citySubsite = $this->currentSite->isResolved() && $this->currentSite->isCitySubsite()

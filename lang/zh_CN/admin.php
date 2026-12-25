@@ -3057,6 +3057,7 @@ return [
             'traffic' => '流量归因',
             'ai_visibility' => 'AI 可见性',
             'geo_inflow' => '闭环优化',
+            'geo_inflow_lite' => 'GEOInflow Lite',
             'leads' => '线索转化',
             'distribution' => '多站分发',
         ],
